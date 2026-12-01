@@ -64,7 +64,7 @@
         <p id="sidebarSecurityCopy">Arena can only request scoped actions. File writes, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
       </div>
       <button class="settings-launcher" id="openSettingsBtn" type="button" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsDialog"><span class="settings-launcher-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
-      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.14</span></div>
+      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.15</span></div>
     </aside>
 
     <main class="main-area">
@@ -134,17 +134,17 @@
               <div><span class="section-eyebrow">TALK WITHOUT LEAVING</span><h2 id="chatTitle">Chat with Arena</h2></div>
               <span class="step-mark" id="chatBadge" data-state="loading">ARENA.AI</span>
             </div>
-            <p class="chat-intro">The real arena.ai agent, embedded right here. Sign in once and your session stays on this computer — your prompts go to Arena, and tool requests come back to this app for your approval. It loads automatically by default; you can turn that off in Settings.</p>
+            <p class="chat-intro">The real arena.ai agent, embedded right here. Your prompts go to Arena, and tool requests come back to this app for your approval. It loads automatically by default; you can turn that off in Settings. Google sign-in opens Arena.ai in your default browser; choose Continue with Google there. Browser and embedded-chat sessions are separate, so continue chatting in the browser after sign-in.</p>
             <div class="chat-frame-wrap" id="chatFrameWrap">
               <div class="chat-placeholder" id="chatPlaceholder">
                 <div class="chat-placeholder-face" aria-hidden="true">:3</div>
                 <strong>arena is one click away</strong>
-                <p>start the embedded arena.ai chat to prompt the agent without opening a browser.</p>
+                <p>start the embedded arena.ai chat. Google sign-in opens Arena.ai in your default browser.</p>
                 <button class="primary-button" id="loadArenaChatBtn" type="button"><span class="start-icon">✦</span> Load chat</button>
               </div>
               <div class="chat-loading" id="chatLoading" role="status" aria-live="polite" hidden><span class="mini-spinner"></span> Loading arena.ai…</div>
               <div class="chat-fallback" id="chatFallback" hidden>
-                <strong>arena.ai could not load here</strong>
+                <strong id="chatFallbackTitle">arena.ai could not load here</strong>
                 <p id="chatFallbackCopy">Check your internet connection, then retry the embedded chat or open it in your regular browser.</p>
                 <button class="secondary-button" id="retryArenaChatBtn" type="button">Retry embedded chat ↻</button>
                 <button class="secondary-button" id="chatFallbackOpenBtn" type="button">Open arena.ai in browser ↗</button>
@@ -156,7 +156,7 @@
               <button class="secondary-button" id="openArenaChatBrowserBtn" type="button">Open in browser ↗</button>
               <button class="text-button" id="resetArenaChatBtn" type="button">Reset sign-in</button>
             </div>
-            <p class="chat-safety">This panel embeds arena.ai exactly as your browser would — your sign-in and conversations stay between you and Arena. Arena Local never sees your Arena password or session token; it only receives the authenticated tool requests the agent makes through the link above.</p>
+            <p class="chat-safety">The embedded chat has its own session; signing in through your system browser does not sign in this panel. Arena Local never sees your Arena password or session token; it only receives authenticated tool requests the agent makes through the link above.</p>
           </section>
 
           <section class="roblox-mcp-card panel" aria-labelledby="robloxMcpTitle">
