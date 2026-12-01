@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { clampArenaChatBounds } from '../desktop/arena-chat-bounds.mjs';
-import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPageUrlAllowed, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from '../desktop/arena-chat.mjs';
+import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from '../desktop/arena-chat.mjs';
 
 const desktopUi = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
 const desktopTheme = await readFile(new URL('../public/desktop-theme.css', import.meta.url), 'utf8');
@@ -12,39 +12,43 @@ const desktopPreload = await readFile(new URL('../desktop/preload.cjs', import.m
 const arenaChatPreload = await readFile(new URL('../desktop/arena-chat-preload.cjs', import.meta.url), 'utf8');
 const agentGuide = (await readFile(new URL('../site/agents.md', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 
-test('Google sign-in stays in the HTTPS-allowlisted Arena chat session', () => {
+test('chat and auth navigation allow any safe HTTPS host without a hostname allowlist', () => {
   assert.equal(ARENA_CHAT_URL, 'https://arena.ai/');
   assert.equal(ARENA_BTW_CHAT_URL, 'https://arena.ai/chat/direct?model_a=claude-sonnet-5-5-high');
   assert.equal(isArenaChatUrlAllowed(ARENA_BTW_CHAT_URL), true);
-  assert.equal(isArenaChatPageUrlAllowed(ARENA_BTW_CHAT_URL), true);
   assert.equal(ARENA_CHAT_PARTITION, 'persist:arena-chat');
   for (const url of [
     'https://arena.ai/',
     'https://chat.lmarena.ai/',
     'https://accounts.google.com/o/oauth2/',
     'https://challenges.cloudflare.com/',
+    'https://fonts.googleapis.com/css2?family=Inter',
+    'https://www.gstatic.com/sign-in-assets/style.css',
+    'https://unlisted.example/sign-in',
+    'https://arena.ai.attacker.example/',
+    'https://notarena.ai/',
   ]) {
-    assert.equal(isArenaChatUrlAllowed(url), true, `${url} should be allowed inside the app.`);
+    assert.equal(isArenaChatUrlAllowed(url), true, `${url} should be allowed as a secure navigation destination.`);
   }
-  assert.equal(isArenaChatPageUrlAllowed('https://accounts.google.com/o/oauth2/'), false);
   for (const url of [
     'http://arena.ai/',
     'http://accounts.google.com/',
-    'https://arena.ai.attacker.example/',
-    'https://accounts.google.com.attacker.example/',
-    'https://notarena.ai/',
     'https://user:password@arena.ai/',
     'https://arena.ai:8443/',
     'https://accounts.google.com:8443/',
     'file:///etc/passwd',
     'javascript:alert(1)',
     'about:blank',
+    'not a URL',
   ]) {
     assert.equal(isArenaChatUrlAllowed(url), false, `${url} should be blocked for navigation.`);
   }
-  assert.equal(isArenaChatPopupUrlAllowed('https://accounts.google.com/o/oauth2/'), true, 'Secure Google auth popups are allowlisted.');
+  assert.equal(isArenaChatPopupUrlAllowed('https://accounts.google.com/o/oauth2/'), true, 'Google auth popups may navigate to HTTPS.');
+  assert.equal(isArenaChatPopupUrlAllowed('https://unlisted.example/oauth/'), true, 'Popup navigation is not restricted to an external host allowlist.');
   assert.equal(isArenaChatPopupUrlAllowed('about:blank'), true, 'OAuth may create an empty popup before its provider URL is known.');
   assert.equal(isArenaChatPopupUrlAllowed('about:blank#unsafe'), false, 'Only the exact initial empty document should be allowed.');
+  assert.equal(isArenaChatPopupUrlAllowed('http://unlisted.example/'), false, 'Popups must use HTTPS.');
+  assert.equal(isArenaChatPopupUrlAllowed('https://unlisted.example:8443/'), false, 'Popups must use the default HTTPS port.');
   assert.equal(isArenaChatPopupUrlAllowed('javascript:alert(1)'), false, 'Blank-popup support must not allow script URLs.');
 });
 
@@ -74,7 +78,10 @@ test('/btw consumes the chat composer command and opens a secure direct Arena wi
   assert.match(desktopMain, /preload: path\.join\(HERE, 'arena-chat-preload\.cjs'\)/);
   assert.match(desktopMain, /ipcMain\.on\('arena:open-btw-window'/);
   assert.match(desktopMain, /isTrustedArenaChatEvent\(event\)/);
-  assert.match(desktopMain, /return isArenaChatPageUrlAllowed\(/);
+  assert.match(desktopMain, /senderMatches/);
+  assert.match(desktopMain, /frame\?\.isMainFrame === false/);
+  assert.match(desktopMain, /return isArenaChatUrlAllowed\(frame\?\.url \|\| mainFrame\?\.url \|\| contents\.getURL\(\)\)/);
+  assert.doesNotMatch(desktopMain, /ARENA_CHAT_PAGE_HOSTS|isArenaChatPageUrlAllowed/);
   assert.match(desktopMain, /btwWindow\.loadURL\(ARENA_BTW_CHAT_URL\)/);
 
   const btwWindowOptions = desktopMain.slice(desktopMain.indexOf('function arenaBtwWindowOptions'), desktopMain.indexOf('function openArenaBtwWindow'));

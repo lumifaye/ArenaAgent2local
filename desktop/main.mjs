@@ -12,7 +12,7 @@ import { listWorkspace, readWorkspaceFile, resolveWorkspaceRoot } from '../src/w
 import { assertTrustedUiEvent as assertTrustedDesktopUiEvent } from './trusted-ui.mjs';
 import { clampArenaChatBounds } from './arena-chat-bounds.mjs';
 import { formatArenaPersonalizationPrompt, normalizeAppearancePreferences, normalizeArenaPersonalization } from './arena-preferences.mjs';
-import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPageUrlAllowed, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from './arena-chat.mjs';
+import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from './arena-chat.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_ENTRY_PATH = path.resolve(HERE, '..', 'public', 'index.html');
@@ -76,7 +76,7 @@ function isTrustedArenaChatEvent(event) {
   const frame = event?.senderFrame;
   const mainFrame = contents.mainFrame;
   if (frame?.isMainFrame === false || (frame && mainFrame && frame !== mainFrame && frame.isMainFrame !== true)) return false;
-  return isArenaChatPageUrlAllowed(frame?.url || mainFrame?.url || contents.getURL());
+  return isArenaChatUrlAllowed(frame?.url || mainFrame?.url || contents.getURL());
 }
 
 function clearFullComputerAccess() {
@@ -1261,7 +1261,7 @@ function guardArenaChatWindowContents(contents) {
     if (!isArenaChatUrlAllowed(targetUrl)) event.preventDefault();
   });
   contents.setWindowOpenHandler(({ url }) => {
-    // OAuth providers may open about:blank, then navigate it to an allowlisted sign-in host.
+    // OAuth providers may open about:blank, then navigate it to an HTTPS sign-in host.
     if (!isArenaChatPopupUrlAllowed(url)) return { action: 'deny' };
     return { action: 'allow', overrideBrowserWindowOptions: arenaChatPopupOptions() };
   });

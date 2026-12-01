@@ -85,20 +85,19 @@ test('updates page shows release publication dates and links to versioned instal
   }
 });
 
-test('current changelog entry is published with its actual date and shared-session Google sign-in notes', () => {
-  assert.equal(packageJson.version, '0.1.16');
+test('current changelog entry drafts the removal of HTTPS hostname allowlists', () => {
+  assert.equal(packageJson.version, '0.1.17');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
-  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.16 release notes">');
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.17 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
   const entry = changelogPage.slice(start, end);
-  assert.ok(entry.includes('<small>DEC 01, 2026 UTC</small>'));
-  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.16/Arena-Local-Setup.exe'));
-  assert.doesNotMatch(entry, /UNRELEASED/);
-  assert.ok(entry.includes('Keep Google sign-in within sandboxed Arena Local windows'));
-  assert.ok(entry.includes('persist:arena-chat'));
-  assert.ok(entry.includes('session between Google auth popups and the embedded chat'));
+  assert.ok(entry.includes('<small>UNRELEASED</small>'));
+  assert.doesNotMatch(entry, /releases\/download\/v0\.1\.17\/Arena-Local-Setup\.exe/);
+  assert.ok(entry.includes('Remove hostname allowlists from embedded chat navigation'));
+  assert.ok(entry.includes('any credential-free HTTPS host on the default port'));
+  assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
 test('copied Arena prompt fetches the public guide without exposing the pairing key', () => {
