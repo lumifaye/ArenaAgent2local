@@ -64,17 +64,61 @@
         <p id="sidebarSecurityCopy">Arena can only request scoped actions. File writes, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
       </div>
       <button class="settings-launcher" id="openSettingsBtn" type="button" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsDialog"><span class="settings-launcher-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
-      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.20</span></div>
+      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.21</span></div>
     </aside>
 
     <button class="chat-focus-peek" id="chatFocusPeekBtn" type="button" aria-label="Open Arena Local quick controls" aria-controls="chatFocusDrawer" aria-expanded="false" title="Open Arena Local quick controls"><span aria-hidden="true">›</span></button>
     <section class="chat-focus-drawer" id="chatFocusDrawer" role="dialog" aria-label="Arena Local quick controls" aria-modal="false" aria-hidden="true" inert>
       <div class="chat-focus-drawer-heading"><div><span class="section-eyebrow">ARENA LOCAL</span><h2>Quick controls</h2></div><button class="chat-focus-drawer-close" id="chatFocusDrawerCloseBtn" type="button" aria-label="Close quick controls">×</button></div>
-      <p>Full-window chat stays open while you use these controls.</p>
-      <button class="secondary-button" id="chatFocusReloadBtn" type="button">Reload chat ↻</button>
-      <button class="secondary-button" id="chatFocusOpenBrowserBtn" type="button">Open Arena in browser ↗</button>
-      <button class="secondary-button chat-focus-reset" id="chatFocusResetSignInBtn" type="button">Reset sign-in</button>
-      <p class="chat-focus-drawer-note">Embedded Google sign-in shares a persistent session. Reset clears it from this device; the browser shortcut uses a separate session.</p>
+      <p>Common chat and desktop controls, without leaving the conversation.</p>
+
+      <section class="chat-focus-group" aria-label="Remote connection controls">
+        <div class="chat-focus-group-heading"><span>REMOTE CONNECTION</span><span class="chat-focus-status" id="chatFocusConnectionStatus" data-state="disconnected">OFFLINE</span></div>
+        <div class="chat-focus-actions-grid">
+          <button class="secondary-button chat-focus-action-wide" id="chatFocusStartTunnelBtn" type="button" disabled>Start remote connection</button>
+          <button class="secondary-button chat-focus-action-wide" id="chatFocusCancelTunnelBtn" type="button" hidden>Cancel attempt</button>
+          <button class="secondary-button" id="chatFocusCopyPromptBtn" type="button" hidden>Copy setup prompt</button>
+          <button class="secondary-button" id="chatFocusCopyUrlBtn" type="button" hidden>Copy API URL</button>
+          <button class="secondary-button" id="chatFocusPauseControlBtn" type="button" aria-pressed="false" hidden>Pause control</button>
+          <button class="secondary-button chat-focus-rotate" id="chatFocusRotatePairingKeyBtn" type="button" hidden>Rotate key</button>
+          <button class="secondary-button chat-focus-stop chat-focus-action-wide" id="chatFocusStopTunnelBtn" type="button" hidden>Stop connection</button>
+          <button class="secondary-button chat-focus-action-wide" id="chatFocusChooseWorkspaceBtn" type="button">Choose workspace folder</button>
+        </div>
+        <p class="chat-focus-connection-note" id="chatFocusConnectionNote">Add an ngrok token in the full connection panel to start a remote link.</p>
+      </section>
+
+      <section class="chat-focus-group" aria-label="Permission controls">
+        <div class="chat-focus-group-heading"><span>PERMISSIONS</span></div>
+        <label class="chat-focus-permission-label" for="chatFocusPermissionMode">Changes from Arena</label>
+        <select class="chat-focus-permission-select" id="chatFocusPermissionMode" aria-label="Quick permission mode">
+          <option value="ask">Ask before changes</option>
+          <option value="read-only">Read only</option>
+          <option value="no-ask" disabled>No-Ask — use full controls to enable</option>
+        </select>
+        <p class="chat-focus-connection-note">Quick mode only offers Ask and Read only. No-Ask and full-computer access stay in the full controls.</p>
+      </section>
+
+      <section class="chat-focus-group" aria-label="Open a control panel">
+        <div class="chat-focus-group-heading"><span>OPEN A PANEL</span></div>
+        <div class="chat-focus-nav-grid">
+          <button class="chat-focus-nav-button" type="button" data-chat-focus-target="#connection">Connection</button>
+          <button class="chat-focus-nav-button" id="chatFocusApprovalsBtn" type="button" data-chat-focus-target="#approvals">Approvals <span class="chat-focus-count" id="chatFocusApprovalCount">0</span></button>
+          <button class="chat-focus-nav-button" type="button" data-chat-focus-target="#workspace">Workspace</button>
+          <button class="chat-focus-nav-button" type="button" data-chat-focus-target="#gitRepository">Git &amp; repository</button>
+          <button class="chat-focus-nav-button chat-focus-action-wide" id="chatFocusSettingsBtn" type="button">Settings</button>
+        </div>
+      </section>
+
+      <section class="chat-focus-group" aria-label="Arena chat controls">
+        <div class="chat-focus-group-heading"><span>ARENA CHAT</span></div>
+        <div class="chat-focus-actions-grid">
+          <button class="secondary-button" id="chatFocusReloadBtn" type="button">Reload chat ↻</button>
+          <button class="secondary-button" id="chatFocusOpenBrowserBtn" type="button">Open Arena in browser ↗</button>
+          <button class="secondary-button chat-focus-reset chat-focus-action-wide" id="chatFocusResetSignInBtn" type="button">Reset sign-in</button>
+        </div>
+        <p class="chat-focus-drawer-note">Embedded Google sign-in shares a persistent session. Reset clears it from this device; the browser shortcut uses a separate session.</p>
+      </section>
+
       <button class="primary-button" id="restoreChatFocusBtn" type="button">Restore full interface</button>
     </section>
 

@@ -178,6 +178,20 @@ const els = {
   chatFocusPeekBtn: $('#chatFocusPeekBtn'),
   chatFocusDrawer: $('#chatFocusDrawer'),
   chatFocusDrawerCloseBtn: $('#chatFocusDrawerCloseBtn'),
+  chatFocusConnectionStatus: $('#chatFocusConnectionStatus'),
+  chatFocusConnectionNote: $('#chatFocusConnectionNote'),
+  chatFocusStartTunnelBtn: $('#chatFocusStartTunnelBtn'),
+  chatFocusCancelTunnelBtn: $('#chatFocusCancelTunnelBtn'),
+  chatFocusCopyPromptBtn: $('#chatFocusCopyPromptBtn'),
+  chatFocusCopyUrlBtn: $('#chatFocusCopyUrlBtn'),
+  chatFocusPauseControlBtn: $('#chatFocusPauseControlBtn'),
+  chatFocusRotatePairingKeyBtn: $('#chatFocusRotatePairingKeyBtn'),
+  chatFocusStopTunnelBtn: $('#chatFocusStopTunnelBtn'),
+  chatFocusChooseWorkspaceBtn: $('#chatFocusChooseWorkspaceBtn'),
+  chatFocusPermissionMode: $('#chatFocusPermissionMode'),
+  chatFocusApprovalsBtn: $('#chatFocusApprovalsBtn'),
+  chatFocusApprovalCount: $('#chatFocusApprovalCount'),
+  chatFocusSettingsBtn: $('#chatFocusSettingsBtn'),
   chatFocusReloadBtn: $('#chatFocusReloadBtn'),
   chatFocusOpenBrowserBtn: $('#chatFocusOpenBrowserBtn'),
   chatFocusResetSignInBtn: $('#chatFocusResetSignInBtn'),
@@ -648,6 +662,39 @@ function updateConnectionPanel() {
   const stopping = Boolean(appState?.tunnelStopping);
   const busy = starting || stopping;
   const configured = Boolean(appState?.ngrokTokenConfigured);
+  const quickConnectionState = starting ? 'connecting' : stopping ? 'stopping' : controlPaused ? 'paused' : live ? 'live' : 'disconnected';
+  const quickConnectionLabels = { connecting: 'CONNECTING…', stopping: 'STOPPING…', paused: 'PAUSED', live: 'LIVE', disconnected: 'OFFLINE' };
+  const quickLinkActive = live && !stopping;
+  els.chatFocusConnectionStatus.textContent = quickConnectionLabels[quickConnectionState];
+  els.chatFocusConnectionStatus.dataset.state = quickConnectionState;
+  els.chatFocusStartTunnelBtn.hidden = live || busy;
+  els.chatFocusStartTunnelBtn.disabled = !configured || busy || live;
+  els.chatFocusStartTunnelBtn.title = configured ? 'Start the authenticated HTTPS link.' : 'Add an ngrok token in the full connection panel first.';
+  els.chatFocusCancelTunnelBtn.hidden = !starting || stopping;
+  els.chatFocusCancelTunnelBtn.disabled = stopping;
+  els.chatFocusCopyPromptBtn.hidden = !quickLinkActive;
+  els.chatFocusCopyUrlBtn.hidden = !quickLinkActive;
+  els.chatFocusPauseControlBtn.hidden = !quickLinkActive;
+  els.chatFocusPauseControlBtn.disabled = !quickLinkActive || busy || controlPauseBusy;
+  els.chatFocusPauseControlBtn.textContent = controlPaused ? 'Resume control' : 'Pause control';
+  els.chatFocusPauseControlBtn.setAttribute('aria-label', controlPaused ? 'Resume remote control' : 'Pause remote control');
+  els.chatFocusPauseControlBtn.setAttribute('aria-pressed', String(controlPaused));
+  els.chatFocusRotatePairingKeyBtn.hidden = !quickLinkActive;
+  els.chatFocusRotatePairingKeyBtn.disabled = busy;
+  els.chatFocusStopTunnelBtn.hidden = !quickLinkActive;
+  els.chatFocusStopTunnelBtn.disabled = busy;
+  els.chatFocusChooseWorkspaceBtn.disabled = live || busy || activeRemoteTaskExists();
+  els.chatFocusConnectionNote.textContent = starting
+    ? 'Opening the link. Cancel to stop this attempt.'
+    : stopping
+      ? 'Closing the remote link…'
+      : quickLinkActive
+        ? controlPaused
+          ? 'New remote requests are blocked until you resume control.'
+          : 'Pause blocks new requests; Stop revokes this link.'
+        : configured
+          ? 'Start the HTTPS link only when you need Arena to reach this computer.'
+          : 'Add an ngrok token in the full connection panel to start a remote link.';
   els.connectionPill.classList.toggle('live', live && !controlPaused);
   els.connectionPill.classList.toggle('paused', controlPaused);
   els.connectionPill.classList.toggle('connecting', busy && !live);
@@ -1341,6 +1388,9 @@ function updateScopePanel() {
     : fullComputerAccess
       ? 'Choose a separate local workspace for desktop preview and Git. It will not become the remote file workspace.'
       : 'Choose the folder Arena may access remotely.';
+  els.chatFocusChooseWorkspaceBtn.textContent = workspaceButtonText;
+  els.chatFocusChooseWorkspaceBtn.disabled = workspaceBusy;
+  els.chatFocusChooseWorkspaceBtn.title = els.chooseWorkspaceBtn.title;
   els.fullComputerAccessBtn.textContent = fullComputerAccess ? 'Disable full-computer access' : 'Enable EXTREMELY DANGEROUS access';
   els.fullComputerAccessBtn.classList.toggle('active', fullComputerAccess);
   els.fullComputerAccessBtn.disabled = live || (!fullComputerAccess && noAsk);
@@ -1389,6 +1439,11 @@ function updatePermissionCopy() {
   const noAsk = mode === 'no-ask';
   const fullComputerAccess = Boolean(appState?.fullComputerAccess);
   const controlPaused = Boolean(appState?.controlPaused);
+  if (els.chatFocusPermissionMode) {
+    els.chatFocusPermissionMode.value = mode;
+    const noAskOption = els.chatFocusPermissionMode.querySelector('option[value="no-ask"]');
+    if (noAskOption) noAskOption.textContent = noAsk ? 'No-Ask active — choose Ask or Read only' : 'No-Ask — use full controls to enable';
+  }
   els.sidebarSecurityCopy.textContent = controlPaused
     ? 'Remote control is paused. The link and pairing key remain active, but new remote requests are blocked until you resume locally.'
     : fullComputerAccess
@@ -1486,6 +1541,9 @@ function renderApprovals() {
   els.approvalCount.classList.toggle('pending', pending.length > 0);
   els.navApprovalCount.textContent = String(pending.length);
   els.navApprovalCount.classList.toggle('pending', pending.length > 0);
+  els.chatFocusApprovalCount.textContent = String(pending.length);
+  els.chatFocusApprovalCount.classList.toggle('pending', pending.length > 0);
+  els.chatFocusApprovalsBtn.setAttribute('aria-label', pending.length ? `Approvals, ${pending.length} pending` : 'Approvals');
   els.approvalQueue.replaceChildren();
   if (!pending.length) {
     const empty = makeElement('div', 'empty-state');
@@ -1890,8 +1948,10 @@ async function startTunnel() {
 
 async function cancelTunnelStart() {
   if (!appState?.tunnelStarting) return;
-  els.cancelTunnelBtn.disabled = true;
-  els.cancelTunnelBtn.textContent = 'Cancelling…';
+  for (const button of [els.cancelTunnelBtn, els.chatFocusCancelTunnelBtn]) {
+    button.disabled = true;
+    button.textContent = 'Cancelling…';
+  }
   try {
     const state = await window.arenaLocal.stopTunnel();
     applyState(state);
@@ -1899,8 +1959,10 @@ async function cancelTunnelStart() {
   } catch (error) {
     showToast(error.message || 'Could not cancel the connection attempt.', true);
   } finally {
-    els.cancelTunnelBtn.disabled = false;
-    els.cancelTunnelBtn.textContent = 'Cancel attempt';
+    for (const button of [els.cancelTunnelBtn, els.chatFocusCancelTunnelBtn]) {
+      button.disabled = false;
+      button.textContent = 'Cancel attempt';
+    }
   }
 }
 
@@ -2193,6 +2255,19 @@ $('#startTunnelBtn').addEventListener('click', startTunnel);
 $('#cancelTunnelBtn').addEventListener('click', cancelTunnelStart);
 $('#pauseControlBtn').addEventListener('click', toggleControlPause);
 $('#stopTunnelBtn').addEventListener('click', stopTunnel);
+els.chatFocusStartTunnelBtn.addEventListener('click', startTunnel);
+els.chatFocusCancelTunnelBtn.addEventListener('click', cancelTunnelStart);
+els.chatFocusCopyPromptBtn.addEventListener('click', copyArenaInstructions);
+els.chatFocusCopyUrlBtn.addEventListener('click', copyTunnelUrl);
+els.chatFocusPauseControlBtn.addEventListener('click', toggleControlPause);
+els.chatFocusRotatePairingKeyBtn.addEventListener('click', rotatePairingKey);
+els.chatFocusStopTunnelBtn.addEventListener('click', stopTunnel);
+els.chatFocusChooseWorkspaceBtn.addEventListener('click', chooseWorkspace);
+els.chatFocusSettingsBtn.addEventListener('click', openSettings);
+els.chatFocusPermissionMode.addEventListener('change', () => {
+  els.permissionMode.value = els.chatFocusPermissionMode.value;
+  void changePermission();
+});
 els.connectRobloxMcpBtn.addEventListener('click', connectRobloxMcp);
 els.disconnectRobloxMcpBtn.addEventListener('click', disconnectRobloxMcp);
 els.robloxMcpToggleBtn.addEventListener('click', toggleRobloxMcpIntegration);
@@ -2304,6 +2379,13 @@ for (const link of navigationItems) {
       if (active) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     }
+  });
+}
+
+for (const button of document.querySelectorAll('[data-chat-focus-target]')) {
+  button.addEventListener('click', () => {
+    const target = button.getAttribute('data-chat-focus-target');
+    navigationItems.find((item) => item.getAttribute('href') === target)?.click();
   });
 }
 

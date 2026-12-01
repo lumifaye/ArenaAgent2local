@@ -163,6 +163,16 @@ test('embedded arena.ai chat auto-loads by default with a manual-load preference
   assert.ok(desktopUi.includes('id="chatFocusOpenBrowserBtn"'), 'The compact drawer should offer Arena in the system browser.');
   assert.ok(desktopUi.includes('id="chatFocusResetSignInBtn"'), 'The compact drawer should allow clearing the embedded sign-in session.');
   assert.ok(desktopUi.includes('id="restoreChatFocusBtn"'), 'The compact drawer should have a separate full-interface restore action.');
+  for (const id of [
+    'chatFocusConnectionStatus', 'chatFocusStartTunnelBtn', 'chatFocusCancelTunnelBtn',
+    'chatFocusCopyPromptBtn', 'chatFocusCopyUrlBtn', 'chatFocusPauseControlBtn',
+    'chatFocusRotatePairingKeyBtn', 'chatFocusStopTunnelBtn', 'chatFocusChooseWorkspaceBtn',
+    'chatFocusPermissionMode', 'chatFocusApprovalsBtn', 'chatFocusApprovalCount', 'chatFocusSettingsBtn',
+  ]) assert.ok(desktopUi.includes(`id="${id}"`), `The quick drawer should include ${id}.`);
+  for (const target of ['#connection', '#approvals', '#workspace', '#gitRepository']) {
+    assert.ok(desktopUi.includes(`data-chat-focus-target="${target}"`), `The quick drawer should link to ${target}.`);
+  }
+  assert.match(desktopUi, /<option value="no-ask" disabled>No-Ask — use full controls to enable<\/option>/);
   assert.match(desktopAppJs, /function setChatFocusMode\(focused\)/);
   assert.match(desktopAppJs, /function setChatFocusDrawer\(open\)/);
   assert.match(desktopAppJs, /setChatFocusMode\(target === '#chat'\)/);
@@ -172,10 +182,31 @@ test('embedded arena.ai chat auto-loads by default with a manual-load preference
   assert.match(desktopAppJs, /chatFocusReloadBtn\?\.addEventListener\('click', \(\) => \{ void reloadArenaChat\(\); \}\)/);
   assert.match(desktopAppJs, /chatFocusOpenBrowserBtn\?\.addEventListener\('click', \(\) => \{ void openArenaChatInBrowser\(\); \}\)/);
   assert.match(desktopAppJs, /chatFocusResetSignInBtn\?\.addEventListener\('click', \(\) => \{ void resetArenaChatSession\(\); \}\)/);
+  assert.match(desktopAppJs, /chatFocusStartTunnelBtn\.addEventListener\('click', startTunnel\)/);
+  assert.match(desktopAppJs, /chatFocusCancelTunnelBtn\.addEventListener\('click', cancelTunnelStart\)/);
+  assert.match(desktopAppJs, /chatFocusCopyPromptBtn\.addEventListener\('click', copyArenaInstructions\)/);
+  assert.match(desktopAppJs, /chatFocusCopyUrlBtn\.addEventListener\('click', copyTunnelUrl\)/);
+  assert.match(desktopAppJs, /chatFocusPauseControlBtn\.addEventListener\('click', toggleControlPause\)/);
+  assert.match(desktopAppJs, /chatFocusRotatePairingKeyBtn\.addEventListener\('click', rotatePairingKey\)/);
+  assert.match(desktopAppJs, /chatFocusStopTunnelBtn\.addEventListener\('click', stopTunnel\)/);
+  assert.match(desktopAppJs, /chatFocusChooseWorkspaceBtn\.addEventListener\('click', chooseWorkspace\)/);
+  assert.match(desktopAppJs, /chatFocusSettingsBtn\.addEventListener\('click', openSettings\)/);
+  assert.match(desktopAppJs, /chatFocusPermissionMode\.addEventListener\('change', \(\) => \{[\s\S]*?void changePermission\(\)/);
+  assert.match(desktopAppJs, /document\.querySelectorAll\('\[data-chat-focus-target\]'\)/);
+  assert.match(desktopAppJs, /navigationItems\.find\(\(item\) => item\.getAttribute\('href'\) === target\)\?\.click\(\)/);
   assert.match(desktopAppJs, /restoreChatFocusBtn\?\.addEventListener\('click', \(\) => setChatFocusMode\(false\)\)/);
   assert.match(desktopAppJs, /if \(els\.chatFocusReloadBtn\) els\.chatFocusReloadBtn\.disabled = true/);
   assert.match(desktopAppJs, /if \(els\.chatFocusReloadBtn\) els\.chatFocusReloadBtn\.disabled = false/);
+  const quickConnectionHandler = desktopAppJs.slice(desktopAppJs.indexOf('function updateConnectionPanel()'), desktopAppJs.indexOf('function updateRobloxMcpPanel()'));
+  assert.match(quickConnectionHandler, /chatFocusConnectionStatus\.dataset\.state = quickConnectionState/);
+  assert.match(quickConnectionHandler, /chatFocusStartTunnelBtn\.disabled = !configured \|\| busy \|\| live/);
+  assert.match(quickConnectionHandler, /chatFocusPauseControlBtn\.textContent = controlPaused \? 'Resume control' : 'Pause control'/);
+  assert.match(quickConnectionHandler, /chatFocusStopTunnelBtn\.hidden = !quickLinkActive/);
+  assert.match(desktopAppJs, /chatFocusApprovalCount\.textContent = String\(pending\.length\)/);
+  assert.match(desktopAppJs, /chatFocusPermissionMode\.value = mode/);
+  assert.match(desktopAppJs, /noAskOption\.textContent = noAsk \? 'No-Ask active — choose Ask or Read only' : 'No-Ask — use full controls to enable'/);
   assert.match(desktopTheme, /\.chat-focus-drawer \.chat-focus-reset:hover:not\(:disabled\)/);
+  assert.match(desktopTheme, /\.chat-focus-actions-grid, \.chat-focus-nav-grid\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(desktopAppJs, /chatFocusPeekBtn: \$\('#chatFocusPeekBtn'\)/);
   const drawerHandler = desktopAppJs.slice(desktopAppJs.indexOf('function syncChatFocusDrawerState('), desktopAppJs.indexOf('function setChatFocusMode('));
   assert.match(drawerHandler, /setAttribute\('aria-hidden', String\(!isOpen\)\)/);

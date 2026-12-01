@@ -275,6 +275,26 @@ body::before {
 .chat-focus-drawer .primary-button, .chat-focus-drawer .secondary-button { width: 100%; min-height: 34px; font-size: 9px; }
 .chat-focus-drawer .chat-focus-reset { color: #ffc4c7; border-color: rgba(255, 132, 141, .38); background: rgba(118, 36, 53, .18); }
 .chat-focus-drawer .chat-focus-reset:hover:not(:disabled) { color: #fff; border-color: rgba(255, 132, 141, .68); background: rgba(135, 38, 57, .38); }
+.chat-focus-group { display: grid; gap: 7px; padding-top: 9px; border-top: 1px solid rgba(125, 190, 230, .18); }
+.chat-focus-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #85aaca; font: 700 7px/1.2 "Lucida Console", Monaco, monospace; letter-spacing: .7px; }
+.chat-focus-status { padding: 3px 5px; border: 1px solid rgba(125, 190, 230, .22); border-radius: 3px; color: #adc3d8; background: rgba(255, 255, 255, .04); }
+.chat-focus-status[data-state="live"] { color: #caffdf; border-color: rgba(118, 240, 189, .34); background: rgba(20, 106, 78, .22); }
+.chat-focus-status[data-state="paused"] { color: #ffe2a5; border-color: rgba(255, 209, 125, .36); background: rgba(126, 80, 12, .24); }
+.chat-focus-status[data-state="connecting"], .chat-focus-status[data-state="stopping"] { color: #bcefff; border-color: rgba(125, 232, 255, .32); }
+.chat-focus-actions-grid, .chat-focus-nav-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.chat-focus-drawer .chat-focus-action-wide { grid-column: 1 / -1; }
+.chat-focus-drawer .chat-focus-actions-grid .secondary-button { min-width: 0; min-height: 30px; padding: 5px 6px; font-size: 8px; line-height: 1.2; white-space: normal; }
+.chat-focus-drawer .chat-focus-rotate { color: #ffe1a1; border-color: rgba(255, 209, 125, .3); background: rgba(126, 80, 12, .16); }
+.chat-focus-drawer .chat-focus-rotate:hover:not(:disabled) { border-color: rgba(255, 209, 125, .58); background: rgba(126, 80, 12, .34); }
+.chat-focus-drawer .chat-focus-stop { color: #ffc4c7; border-color: rgba(255, 132, 141, .46); background: rgba(118, 36, 53, .25); }
+.chat-focus-drawer .chat-focus-stop:hover:not(:disabled) { color: #fff; border-color: rgba(255, 132, 141, .72); background: rgba(135, 38, 57, .4); }
+.chat-focus-connection-note, .chat-focus-permission-label { color: #9ab3ca !important; font-size: 8px !important; }
+.chat-focus-nav-button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; min-height: 30px; padding: 5px 7px; border: 1px solid rgba(125, 190, 230, .2); border-radius: 3px; color: #c8e2f8; background: rgba(255, 255, 255, .045); font: 700 8px/1.2 Tahoma, Verdana, sans-serif; text-align: left; cursor: pointer; }
+.chat-focus-nav-button:hover { border-color: rgba(125, 232, 255, .5); color: #f2fbff; background: rgba(54, 150, 224, .16); }
+.chat-focus-count { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 3px; color: #aec7dc; background: rgba(255, 255, 255, .08); }
+.chat-focus-count.pending { color: #fff0c8; background: rgba(175, 104, 22, .5); }
+.chat-focus-permission-select { width: 100%; min-height: 31px; padding: 5px 8px; border: 1px solid rgba(125, 190, 230, .28); border-radius: 3px; color: #e7f4ff; background: #0b1c35; font: 8px Tahoma, Verdana, sans-serif; }
+.chat-focus-permission-select:focus-visible { outline: 2px solid rgba(125, 232, 255, .88); outline-offset: 2px; }
 .desktop-shell.chat-focus-mode.chat-focus-drawer-open .chat-focus-drawer {
   opacity: 1;
   visibility: visible;
