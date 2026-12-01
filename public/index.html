@@ -64,8 +64,10 @@
         <p id="sidebarSecurityCopy">Arena can only request scoped actions. File writes, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
       </div>
       <button class="settings-launcher" id="openSettingsBtn" type="button" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsDialog"><span class="settings-launcher-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
-      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.17</span></div>
+      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.18</span></div>
     </aside>
+
+    <button class="chat-focus-peek" id="chatFocusPeekBtn" type="button" aria-label="Restore Arena Local controls" aria-controls="chat" title="Restore Arena Local controls"><span aria-hidden="true">›</span></button>
 
     <main class="main-area">
       <header class="topbar">
@@ -151,7 +153,7 @@
               </div>
             </div>
             <div class="chat-actions">
-              <button class="secondary-button" id="toggleChatFocusBtn" type="button" aria-controls="chat" aria-pressed="false">Expand chat</button>
+              <button class="secondary-button" id="toggleChatFocusBtn" type="button" aria-controls="chat" aria-pressed="false">Full-window chat ⛶</button>
               <button class="secondary-button" id="reloadArenaChatBtn" type="button" disabled>Reload chat</button>
               <button class="secondary-button" id="openArenaChatBrowserBtn" type="button">Open in browser ↗</button>
               <button class="text-button" id="resetArenaChatBtn" type="button">Reset sign-in</button>

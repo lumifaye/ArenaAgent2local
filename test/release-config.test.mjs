@@ -86,10 +86,7 @@ test('updates page shows release publication dates and links to versioned instal
   }
 });
 
-test('current changelog entry shows the published HTTPS host-navigation update', () => {
-  assert.equal(packageJson.version, '0.1.17');
-  assert.equal(packageLock.version, packageJson.version);
-  assert.equal(packageLock.packages[''].version, packageJson.version);
+test('v0.1.17 changelog entry retains the published HTTPS host-navigation update', () => {
   const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.17 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
@@ -100,6 +97,22 @@ test('current changelog entry shows the published HTTPS host-navigation update',
   assert.ok(entry.includes('Remove hostname allowlists from embedded chat navigation'));
   assert.ok(entry.includes('any credential-free HTTPS host on the default port'));
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
+});
+
+test('current v0.1.18 release notes cover full-window chat and versioned downloads', () => {
+  assert.equal(packageJson.version, '0.1.18');
+  assert.equal(packageLock.version, packageJson.version);
+  assert.equal(packageLock.packages[''].version, packageJson.version);
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.18 release notes">');
+  assert.notEqual(start, -1);
+  const end = changelogPage.indexOf('</section>', start);
+  const entry = changelogPage.slice(start, end);
+  assert.ok(entry.includes('<small>UNRELEASED</small>'));
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.18/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('full-window mode for the embedded Arena chat'));
+  assert.ok(entry.includes('native chat view bounds'));
+  assert.ok(entry.includes('reduced-motion preferences'));
+  assert.ok(entry.includes('keyboard focus'));
 });
 
 test('copied Arena prompt fetches the public guide without exposing the pairing key', () => {

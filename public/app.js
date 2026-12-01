@@ -175,6 +175,7 @@ const els = {
   liveAskFiles: $('#liveAskFiles'),
   chatBadge: $('#chatBadge'),
   toggleChatFocusBtn: $('#toggleChatFocusBtn'),
+  chatFocusPeekBtn: $('#chatFocusPeekBtn'),
   chatFrameWrap: $('#chatFrameWrap'),
   chatPlaceholder: $('#chatPlaceholder'),
   chatLoading: $('#chatLoading'),
@@ -2236,12 +2237,22 @@ const desktopShell = document.querySelector('.desktop-shell');
 
 function setChatFocusMode(focused) {
   const isFocused = Boolean(focused);
+  const wasFocused = desktopShell?.classList.contains('chat-focus-mode') === true;
   desktopShell?.classList.toggle('chat-focus-mode', isFocused);
   if (els.toggleChatFocusBtn) {
-    els.toggleChatFocusBtn.textContent = isFocused ? 'Restore panels' : 'Expand chat';
+    els.toggleChatFocusBtn.textContent = isFocused ? 'Restore panels' : 'Full-window chat ⛶';
+    els.toggleChatFocusBtn.setAttribute('aria-label', isFocused ? 'Restore Arena Local panels' : 'Open Arena chat full-window');
     els.toggleChatFocusBtn.setAttribute('aria-pressed', String(isFocused));
   }
   scheduleArenaChatBoundsUpdate();
+  if (wasFocused !== isFocused) {
+    const focusTarget = isFocused ? els.chatFocusPeekBtn : els.toggleChatFocusBtn;
+    requestAnimationFrame(() => {
+      if (desktopShell?.classList.contains('chat-focus-mode') === isFocused) {
+        focusTarget?.focus({ preventScroll: isFocused });
+      }
+    });
+  }
 }
 
 for (const link of navigationItems) {
@@ -2268,6 +2279,7 @@ function registerChatHandlers() {
   els.toggleChatFocusBtn?.addEventListener('click', () => {
     setChatFocusMode(!desktopShell?.classList.contains('chat-focus-mode'));
   });
+  els.chatFocusPeekBtn?.addEventListener('click', () => setChatFocusMode(false));
   els.reloadArenaChatBtn?.addEventListener('click', () => reloadArenaChat());
   els.retryArenaChatBtn?.addEventListener('click', () => reloadArenaChat());
   els.openArenaChatBrowserBtn?.addEventListener('click', () => { void openArenaChatInBrowser(); });

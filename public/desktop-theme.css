@@ -123,8 +123,145 @@ body::before {
 .icon-button:hover { color: #fff; border-color: rgba(255, 255, 255, .33); background: rgba(5, 43, 94, .3); }
 .content-grid { background: radial-gradient(ellipse at 28% 4%, rgba(44, 117, 195, .1), transparent 48%); }
 .primary-column { padding-top: 24px; }
-.desktop-shell.chat-focus-mode .content-grid { grid-template-columns: minmax(0, 1fr); }
+.desktop-shell {
+  transition: grid-template-columns .36s cubic-bezier(.22, 1, .36, 1);
+}
+.sidebar {
+  transition: padding .32s cubic-bezier(.22, 1, .36, 1), background .2s ease;
+}
+.sidebar > * {
+  transition: opacity .18s ease, transform .32s cubic-bezier(.22, 1, .36, 1), visibility .18s ease;
+}
+.topbar {
+  overflow: hidden;
+  transition: height .32s ease, flex-basis .32s ease, padding .32s ease, opacity .18s ease;
+}
+.chat-frame-wrap {
+  transition: height .36s cubic-bezier(.22, 1, .36, 1), border-radius .24s ease, box-shadow .24s ease;
+}
+
+.desktop-shell.chat-focus-mode {
+  height: 100vh;
+  min-height: 0;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.desktop-shell.chat-focus-mode .sidebar {
+  position: relative;
+  top: auto;
+  width: 44px;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border-right-color: rgba(119, 190, 244, .16);
+  background: linear-gradient(180deg, #0b1d3a, #09152b 56%, #081222);
+  box-shadow: none;
+}
+.desktop-shell.chat-focus-mode .sidebar > * {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-10px);
+  pointer-events: none;
+}
+.desktop-shell.chat-focus-mode .main-area {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+.desktop-shell.chat-focus-mode .topbar {
+  height: 0;
+  min-height: 0;
+  flex-basis: 0;
+  padding: 0;
+  border-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.desktop-shell.chat-focus-mode .content-grid {
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
 .desktop-shell.chat-focus-mode .inspector { display: none; }
+.desktop-shell.chat-focus-mode .primary-column {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.desktop-shell.chat-focus-mode .primary-column > :not(#chat) { display: none; }
+.desktop-shell.chat-focus-mode #chat {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #050b16;
+  box-shadow: none;
+}
+.desktop-shell.chat-focus-mode #chat > :not(#chatFrameWrap) { display: none; }
+.desktop-shell.chat-focus-mode #chatFrameWrap {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.chat-focus-peek {
+  position: fixed;
+  z-index: 20;
+  top: 50%;
+  left: 5px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 58px;
+  padding: 0;
+  border: 1px solid rgba(125, 232, 255, .45);
+  border-left: 0;
+  border-radius: 0 7px 7px 0;
+  color: #e8f7ff;
+  background: linear-gradient(180deg, rgba(28, 91, 147, .96), rgba(10, 33, 67, .97));
+  box-shadow: 0 5px 22px rgba(0, 0, 0, .38), inset 0 1px rgba(255, 255, 255, .18);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-10px, -50%);
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity .2s ease, transform .34s cubic-bezier(.22, 1, .36, 1), background .18s ease, box-shadow .18s ease, visibility .34s;
+}
+.chat-focus-peek span { color: #9deeff; font-size: 26px; line-height: 1; }
+.chat-focus-peek:hover {
+  background: linear-gradient(180deg, rgba(53, 137, 204, .98), rgba(14, 52, 99, .98));
+  box-shadow: 0 6px 25px rgba(0, 0, 0, .46), 0 0 14px rgba(54, 199, 255, .22), inset 0 1px rgba(255, 255, 255, .22);
+}
+.desktop-shell.chat-focus-mode .chat-focus-peek {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(0, -50%);
+  pointer-events: auto;
+}
+.desktop-shell.chat-focus-mode .chat-focus-peek:hover { transform: translate(2px, -50%); }
+@media (prefers-reduced-motion: reduce) {
+  .desktop-shell, .sidebar, .sidebar > *, .topbar, .chat-frame-wrap, .chat-focus-peek { transition: none !important; }
+}
 
 .panel, .bridge-card, .activity-list, .empty-state, .remote-approval-card,
 .workspace-card, .safety-note, .file-dialog {
