@@ -58,6 +58,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.17': 'DEC 01, 2026 UTC',
     '0.1.16': 'DEC 01, 2026 UTC',
     '0.1.15': 'DEC 01, 2026 UTC',
     '0.1.14': 'NOV 28, 2026 UTC',
@@ -85,7 +86,7 @@ test('updates page shows release publication dates and links to versioned instal
   }
 });
 
-test('current changelog entry drafts the removal of HTTPS hostname allowlists', () => {
+test('current changelog entry shows the published HTTPS host-navigation update', () => {
   assert.equal(packageJson.version, '0.1.17');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
@@ -93,8 +94,9 @@ test('current changelog entry drafts the removal of HTTPS hostname allowlists', 
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
   const entry = changelogPage.slice(start, end);
-  assert.ok(entry.includes('<small>UNRELEASED</small>'));
-  assert.doesNotMatch(entry, /releases\/download\/v0\.1\.17\/Arena-Local-Setup\.exe/);
+  assert.ok(entry.includes('<small>DEC 01, 2026 UTC</small>'));
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.17/Arena-Local-Setup.exe'));
+  assert.doesNotMatch(entry, /UNRELEASED/);
   assert.ok(entry.includes('Remove hostname allowlists from embedded chat navigation'));
   assert.ok(entry.includes('any credential-free HTTPS host on the default port'));
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
