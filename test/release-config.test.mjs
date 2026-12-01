@@ -58,7 +58,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
-    '0.1.20': 'NOV 25, 2026 UTC',
+    '0.1.20': 'DEC 01, 2026 UTC',
     '0.1.19': 'DEC 01, 2026 UTC',
     '0.1.18': 'DEC 01, 2026 UTC',
     '0.1.17': 'DEC 01, 2026 UTC',
@@ -110,7 +110,7 @@ test('current v0.1.20 changelog entry covers quick controls and embedded sign-in
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
   const entry = changelogPage.slice(start, end);
-  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
+  assert.ok(entry.includes('<small>DEC 01, 2026 UTC</small>'));
   assert.doesNotMatch(entry, /UNRELEASED/);
   assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.20/Arena-Local-Setup.exe'));
   assert.ok(entry.includes('Reload chat'));
