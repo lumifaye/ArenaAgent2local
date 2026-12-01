@@ -176,6 +176,10 @@ const els = {
   chatBadge: $('#chatBadge'),
   toggleChatFocusBtn: $('#toggleChatFocusBtn'),
   chatFocusPeekBtn: $('#chatFocusPeekBtn'),
+  chatFocusDrawer: $('#chatFocusDrawer'),
+  chatFocusDrawerCloseBtn: $('#chatFocusDrawerCloseBtn'),
+  chatFocusOpenBrowserBtn: $('#chatFocusOpenBrowserBtn'),
+  restoreChatFocusBtn: $('#restoreChatFocusBtn'),
   chatFrameWrap: $('#chatFrameWrap'),
   chatPlaceholder: $('#chatPlaceholder'),
   chatLoading: $('#chatLoading'),
@@ -2235,9 +2239,35 @@ els.fullNoAskUnlockDialog.addEventListener('cancel', (event) => {
 const navigationItems = [...document.querySelectorAll('.nav-item')];
 const desktopShell = document.querySelector('.desktop-shell');
 
+function syncChatFocusDrawerState(open) {
+  const isOpen = Boolean(open) && desktopShell?.classList.contains('chat-focus-mode') === true;
+  desktopShell?.classList.toggle('chat-focus-drawer-open', isOpen);
+  if (els.chatFocusDrawer) {
+    els.chatFocusDrawer.setAttribute('aria-hidden', String(!isOpen));
+    els.chatFocusDrawer.inert = !isOpen;
+  }
+  els.chatFocusPeekBtn?.setAttribute('aria-expanded', String(isOpen));
+  return isOpen;
+}
+
+function setChatFocusDrawer(open) {
+  const wasOpen = desktopShell?.classList.contains('chat-focus-drawer-open') === true;
+  const isOpen = syncChatFocusDrawerState(open);
+  if (wasOpen === isOpen) return;
+  scheduleArenaChatBoundsUpdate();
+  const focusTarget = isOpen ? els.chatFocusDrawerCloseBtn : els.chatFocusPeekBtn;
+  requestAnimationFrame(() => {
+    if (desktopShell?.classList.contains('chat-focus-mode') === true
+      && desktopShell.classList.contains('chat-focus-drawer-open') === isOpen) {
+      focusTarget?.focus({ preventScroll: true });
+    }
+  });
+}
+
 function setChatFocusMode(focused) {
   const isFocused = Boolean(focused);
   const wasFocused = desktopShell?.classList.contains('chat-focus-mode') === true;
+  syncChatFocusDrawerState(false);
   desktopShell?.classList.toggle('chat-focus-mode', isFocused);
   if (els.toggleChatFocusBtn) {
     els.toggleChatFocusBtn.textContent = isFocused ? 'Restore panels' : 'Full-window chat ⛶';
@@ -2279,7 +2309,10 @@ function registerChatHandlers() {
   els.toggleChatFocusBtn?.addEventListener('click', () => {
     setChatFocusMode(!desktopShell?.classList.contains('chat-focus-mode'));
   });
-  els.chatFocusPeekBtn?.addEventListener('click', () => setChatFocusMode(false));
+  els.chatFocusPeekBtn?.addEventListener('click', () => setChatFocusDrawer(true));
+  els.chatFocusDrawerCloseBtn?.addEventListener('click', () => setChatFocusDrawer(false));
+  els.chatFocusOpenBrowserBtn?.addEventListener('click', () => { void openArenaChatInBrowser(); });
+  els.restoreChatFocusBtn?.addEventListener('click', () => setChatFocusMode(false));
   els.reloadArenaChatBtn?.addEventListener('click', () => reloadArenaChat());
   els.retryArenaChatBtn?.addEventListener('click', () => reloadArenaChat());
   els.openArenaChatBrowserBtn?.addEventListener('click', () => { void openArenaChatInBrowser(); });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { clampArenaChatBounds } from '../desktop/arena-chat-bounds.mjs';
-import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from '../desktop/arena-chat.mjs';
+import { ARENA_BTW_CHAT_URL, ARENA_CHAT_FIREFOX_USER_AGENT, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from '../desktop/arena-chat.mjs';
 
 const desktopUi = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
 const desktopTheme = await readFile(new URL('../public/desktop-theme.css', import.meta.url), 'utf8');
@@ -52,19 +52,27 @@ test('chat and auth navigation allow any safe HTTPS host without a hostname allo
   assert.equal(isArenaChatPopupUrlAllowed('javascript:alert(1)'), false, 'Blank-popup support must not allow script URLs.');
 });
 
-test('Google auth popups stay sandboxed and share the embedded chat session', () => {
-  assert.match(desktopMain, /function arenaChatPopupOptions\(\) \{[\s\S]*?partition: ARENA_CHAT_PARTITION/);
-  assert.match(desktopMain, /if \(!isArenaChatPopupUrlAllowed\(url\)\) return \{ action: 'deny' \}/);
-  assert.match(desktopMain, /return \{ action: 'allow', overrideBrowserWindowOptions: arenaChatPopupOptions\(\) \}/);
-  assert.match(desktopMain, /guardArenaChatWindowContents\(childWindow\.webContents\)/);
-  assert.match(desktopMain, /partition: ARENA_CHAT_PARTITION/);
-  assert.match(desktopMain, /nodeIntegration: false/);
-  assert.match(desktopMain, /sandbox: true/);
-  assert.doesNotMatch(desktopMain, /openArenaChatForGoogleSignIn/);
+test('Google sign-in stays in the embedded session and Arena chat uses a Firefox user agent', () => {
+  const chatPopupHandler = desktopMain.slice(desktopMain.indexOf('function guardArenaChatWindowContents'), desktopMain.indexOf('function createArenaChatContentsView'));
+  const chatViewSetup = desktopMain.slice(desktopMain.indexOf('function createArenaChatContentsView'), desktopMain.indexOf('function setArenaChatContentsBounds'));
+  const popupOptions = desktopMain.slice(desktopMain.indexOf('function arenaChatPopupOptions'), desktopMain.indexOf('function arenaBtwWindowOptions'));
+  assert.match(ARENA_CHAT_FIREFOX_USER_AGENT, /^Mozilla\/5\.0 \(.+; rv:158\.0\) Gecko\/20100101 Firefox\/158\.0$/);
+  assert.match(chatViewSetup, /userAgent: ARENA_CHAT_FIREFOX_USER_AGENT/);
+  assert.match(chatViewSetup, /contents\.setUserAgent\(ARENA_CHAT_FIREFOX_USER_AGENT\)/);
+  assert.match(chatPopupHandler, /if \(!isArenaChatPopupUrlAllowed\(url\)\) return \{ action: 'deny' \}/);
+  assert.match(chatPopupHandler, /return \{ action: 'allow', overrideBrowserWindowOptions: arenaChatPopupOptions\(\) \}/);
+  assert.match(chatPopupHandler, /guardArenaChatWindowContents\(childWindow\.webContents\)/);
+  assert.match(chatPopupHandler, /childWindow\.webContents\.setUserAgent\(ARENA_CHAT_FIREFOX_USER_AGENT\)/);
+  assert.doesNotMatch(chatPopupHandler, /shell\.openExternal/);
+  assert.match(popupOptions, /userAgent: ARENA_CHAT_FIREFOX_USER_AGENT/);
+  assert.match(popupOptions, /partition: ARENA_CHAT_PARTITION/);
+  assert.match(popupOptions, /contextIsolation: true/);
+  assert.match(popupOptions, /nodeIntegration: false/);
+  assert.match(popupOptions, /sandbox: true/);
   assert.doesNotMatch(desktopAppJs, /browser-sign-in/);
-  assert.ok(desktopUi.includes('Google authentication stays in Arena Local'));
+  assert.ok(desktopUi.includes('Google sign-in stays in Arena Local'));
   assert.ok(desktopUi.includes('sandboxed sign-in popups share the embedded chat’s persistent session'));
-  assert.ok(desktopUi.includes('Sandboxed sign-in popups share that session'));
+  assert.ok(desktopUi.includes('The optional browser button opens a separate Arena session'));
 });
 
 test('/btw consumes the chat composer command and opens a secure direct Arena window', () => {
@@ -149,12 +157,24 @@ test('embedded arena.ai chat auto-loads by default with a manual-load preference
   assert.ok(desktopUi.includes('id="settingsDialog"'), 'The Settings entry should open an in-app settings screen.');
   assert.ok(desktopUi.includes('id="retryArenaChatBtn"'), 'A failed chat load should expose a retry action.');
   assert.ok(desktopUi.includes('id="toggleChatFocusBtn"'), 'Chat should have a control to fill the app window.');
-  assert.ok(desktopUi.includes('id="chatFocusPeekBtn"'), 'Fullscreen chat should leave an edge chevron to restore the app UI.');
+  assert.ok(desktopUi.includes('id="chatFocusPeekBtn"'), 'Full-window chat should leave a chevron for compact quick controls.');
+  assert.ok(desktopUi.includes('id="chatFocusDrawer"'), 'The chevron should open a compact side drawer.');
+  assert.ok(desktopUi.includes('id="chatFocusOpenBrowserBtn"'), 'The compact drawer should offer Arena in the system browser.');
+  assert.ok(desktopUi.includes('id="restoreChatFocusBtn"'), 'The compact drawer should have a separate full-interface restore action.');
   assert.match(desktopAppJs, /function setChatFocusMode\(focused\)/);
+  assert.match(desktopAppJs, /function setChatFocusDrawer\(open\)/);
   assert.match(desktopAppJs, /setChatFocusMode\(target === '#chat'\)/);
   assert.match(desktopAppJs, /toggleChatFocusBtn\?\.addEventListener\('click'/);
-  assert.match(desktopAppJs, /chatFocusPeekBtn\?\.addEventListener\('click', \(\) => setChatFocusMode\(false\)\)/);
+  assert.match(desktopAppJs, /chatFocusPeekBtn\?\.addEventListener\('click', \(\) => setChatFocusDrawer\(true\)\)/);
+  assert.match(desktopAppJs, /chatFocusDrawerCloseBtn\?\.addEventListener\('click', \(\) => setChatFocusDrawer\(false\)\)/);
+  assert.match(desktopAppJs, /chatFocusOpenBrowserBtn\?\.addEventListener\('click', \(\) => \{ void openArenaChatInBrowser\(\); \}\)/);
+  assert.match(desktopAppJs, /restoreChatFocusBtn\?\.addEventListener\('click', \(\) => setChatFocusMode\(false\)\)/);
   assert.match(desktopAppJs, /chatFocusPeekBtn: \$\('#chatFocusPeekBtn'\)/);
+  const drawerHandler = desktopAppJs.slice(desktopAppJs.indexOf('function syncChatFocusDrawerState('), desktopAppJs.indexOf('function setChatFocusMode('));
+  assert.match(drawerHandler, /setAttribute\('aria-hidden', String\(!isOpen\)\)/);
+  assert.match(drawerHandler, /els\.chatFocusDrawer\.inert = !isOpen/);
+  assert.match(drawerHandler, /setAttribute\('aria-expanded', String\(isOpen\)\)/);
+  assert.match(drawerHandler, /scheduleArenaChatBoundsUpdate\(\)/);
   const focusModeHandler = desktopAppJs.slice(desktopAppJs.indexOf('function setChatFocusMode(focused)'), desktopAppJs.indexOf('for (const link of navigationItems)'));
   assert.match(focusModeHandler, /setAttribute\('aria-label'/);
   assert.match(focusModeHandler, /setAttribute\('aria-pressed', String\(isFocused\)\)/);
@@ -167,8 +187,12 @@ test('embedded arena.ai chat auto-loads by default with a manual-load preference
   assert.match(desktopTheme, /\.desktop-shell\.chat-focus-mode\s*\{[\s\S]*?grid-template-columns:\s*44px\s+minmax\(0,\s*1fr\)/);
   assert.match(desktopTheme, /\.desktop-shell\.chat-focus-mode #chatFrameWrap\s*\{[\s\S]*?height:\s*100%;/);
   assert.match(desktopTheme, /\.desktop-shell\.chat-focus-mode \.chat-focus-peek\s*\{[\s\S]*?visibility:\s*visible/);
+  assert.match(desktopTheme, /\.desktop-shell\.chat-focus-mode\.chat-focus-drawer-open\s*\{\s*grid-template-columns:\s*280px\s+minmax\(0,\s*1fr\);/);
+  assert.match(desktopTheme, /\.desktop-shell\.chat-focus-mode \.chat-focus-drawer\s*\{[\s\S]*?width:\s*260px/);
+  assert.match(desktopTheme, /\.desktop-shell\.chat-focus-mode\.chat-focus-drawer-open \.chat-focus-drawer\s*\{[\s\S]*?visibility:\s*visible/);
   assert.match(desktopTheme, /transition:\s*grid-template-columns\s+\.36s/);
   assert.match(desktopTheme, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.chat-focus-peek\s*\{\s*transition:\s*none !important;/);
+  assert.match(desktopTheme, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.chat-focus-drawer, \.chat-focus-peek\s*\{\s*transition:\s*none !important;/);
   assert.match(desktopTheme, /:root\.reduce-motion \*, :root\.reduce-motion \*::before, :root\.reduce-motion \*::after \{[\s\S]*?transition-duration:\s*\.01ms !important;/);
   assert.match(desktopTheme, /height:\s*clamp\(500px,\s*72vh,\s*900px\)/);
   assert.doesNotMatch(desktopAppJs, /document\.createElement\('webview'\)/, 'Use a native WebContentsView instead of the legacy webview element.');
@@ -220,13 +244,16 @@ test('embedded arena.ai chat auto-loads by default with a manual-load preference
   assert.match(desktopMain, /will-redirect/);
   assert.match(desktopMain, /did-create-window/);
   assert.match(desktopMain, /parent: mainWindow/);
-  const popupOptions = desktopMain.slice(desktopMain.indexOf('function arenaChatPopupOptions'), desktopMain.indexOf('function sendArenaChatEvent'));
+  const popupOptions = desktopMain.slice(desktopMain.indexOf('function arenaChatPopupOptions'), desktopMain.indexOf('function arenaBtwWindowOptions'));
+  assert.match(popupOptions, /userAgent: ARENA_CHAT_FIREFOX_USER_AGENT/);
   assert.match(popupOptions, /partition: ARENA_CHAT_PARTITION/);
   assert.match(popupOptions, /contextIsolation: true/);
   assert.match(popupOptions, /nodeIntegration: false/);
   assert.match(popupOptions, /sandbox: true/);
-  assert.match(desktopMain, /if \(!isArenaChatPopupUrlAllowed\(url\)\) return \{ action: 'deny' \}/);
   assert.match(desktopMain, /isArenaChatPopupUrlAllowed/);
+  assert.match(desktopMain, /return \{ action: 'allow', overrideBrowserWindowOptions: arenaChatPopupOptions\(\) \}/);
+  assert.match(desktopMain, /contents\.setUserAgent\(ARENA_CHAT_FIREFOX_USER_AGENT\)/);
+  assert.match(desktopMain, /shell\.openExternal\(ARENA_CHAT_URL\)/);
   assert.match(desktopMain, /isArenaChatUrlAllowed/);
   assert.match(desktopMain, /webviewTag: false/);
   assert.doesNotMatch(desktopMain, /will-attach-webview/);

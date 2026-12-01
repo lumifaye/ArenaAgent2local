@@ -12,7 +12,7 @@ import { listWorkspace, readWorkspaceFile, resolveWorkspaceRoot } from '../src/w
 import { assertTrustedUiEvent as assertTrustedDesktopUiEvent } from './trusted-ui.mjs';
 import { clampArenaChatBounds } from './arena-chat-bounds.mjs';
 import { formatArenaPersonalizationPrompt, normalizeAppearancePreferences, normalizeArenaPersonalization } from './arena-preferences.mjs';
-import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from './arena-chat.mjs';
+import { ARENA_BTW_CHAT_URL, ARENA_CHAT_FIREFOX_USER_AGENT, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from './arena-chat.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_ENTRY_PATH = path.resolve(HERE, '..', 'public', 'index.html');
@@ -1199,6 +1199,7 @@ function arenaChatPopupOptions() {
     backgroundColor: '#ffffff',
     title: 'Sign in to Arena',
     webPreferences: {
+      userAgent: ARENA_CHAT_FIREFOX_USER_AGENT,
       partition: ARENA_CHAT_PARTITION,
       contextIsolation: true,
       nodeIntegration: false,
@@ -1225,6 +1226,7 @@ function arenaBtwWindowOptions() {
     backgroundColor: '#ffffff',
     title: 'Arena Local - BTW',
     webPreferences: {
+      userAgent: ARENA_CHAT_FIREFOX_USER_AGENT,
       partition: ARENA_CHAT_PARTITION,
       contextIsolation: true,
       nodeIntegration: false,
@@ -1261,7 +1263,7 @@ function guardArenaChatWindowContents(contents) {
     if (!isArenaChatUrlAllowed(targetUrl)) event.preventDefault();
   });
   contents.setWindowOpenHandler(({ url }) => {
-    // OAuth providers may open about:blank, then navigate it to an HTTPS sign-in host.
+    // OAuth providers may open about:blank before navigating to a secure sign-in host.
     if (!isArenaChatPopupUrlAllowed(url)) return { action: 'deny' };
     return { action: 'allow', overrideBrowserWindowOptions: arenaChatPopupOptions() };
   });
@@ -1271,6 +1273,7 @@ function guardArenaChatWindowContents(contents) {
       childWindow.close();
       return;
     }
+    childWindow.webContents.setUserAgent(ARENA_CHAT_FIREFOX_USER_AGENT);
     childWindow.center();
     childWindow.show();
     childWindow.focus();
@@ -1292,6 +1295,7 @@ function createArenaChatContentsView(initialBounds = null) {
   const view = new WebContentsView({
     webPreferences: {
       preload: path.join(HERE, 'arena-chat-preload.cjs'),
+      userAgent: ARENA_CHAT_FIREFOX_USER_AGENT,
       partition: ARENA_CHAT_PARTITION,
       contextIsolation: true,
       nodeIntegration: false,
@@ -1312,6 +1316,7 @@ function createArenaChatContentsView(initialBounds = null) {
   if (initialBounds) setArenaChatContentsBounds(initialBounds, view, true);
 
   const contents = view.webContents;
+  contents.setUserAgent(ARENA_CHAT_FIREFOX_USER_AGENT);
   guardArenaChatWindowContents(contents);
   contents.on('did-finish-load', () => sendArenaChatEvent('loaded'));
   contents.on('did-fail-load', (_event, errorCode, errorDescription, _url, isMainFrame) => {

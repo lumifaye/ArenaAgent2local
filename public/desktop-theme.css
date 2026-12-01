@@ -166,6 +166,10 @@ body::before {
   transform: translateX(-10px);
   pointer-events: none;
 }
+.desktop-shell.chat-focus-mode.chat-focus-drawer-open {
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+.desktop-shell.chat-focus-mode.chat-focus-drawer-open .sidebar { width: 280px; }
 .desktop-shell.chat-focus-mode .main-area {
   height: 100vh;
   min-height: 0;
@@ -224,6 +228,63 @@ body::before {
   border-radius: 0;
   box-shadow: none;
 }
+.chat-focus-drawer { display: none; }
+.desktop-shell.chat-focus-mode .chat-focus-drawer {
+  position: fixed;
+  z-index: 30;
+  top: 50%;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 260px;
+  max-width: calc(100vw - 64px);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 15px;
+  border: 1px solid rgba(125, 232, 255, .44);
+  border-radius: 7px;
+  color: #e8f7ff;
+  background: linear-gradient(160deg, rgba(15, 48, 86, .99), rgba(7, 18, 38, .99));
+  box-shadow: 0 14px 44px rgba(0, 0, 0, .62), inset 0 1px rgba(255, 255, 255, .12);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-12px, -50%);
+  pointer-events: none;
+  transition: opacity .2s ease, transform .34s cubic-bezier(.22, 1, .36, 1), visibility .34s;
+}
+.chat-focus-drawer-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.chat-focus-drawer-heading h2 { margin: 4px 0 0; color: #f1f9ff; font-size: 14px; }
+.chat-focus-drawer p { margin: 0; color: #a9c3dc; font-size: 9px; line-height: 1.55; }
+.chat-focus-drawer .chat-focus-drawer-note { padding-top: 9px; border-top: 1px solid rgba(125, 190, 230, .18); color: #86a5c3; font-size: 8px; }
+.chat-focus-drawer-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  padding: 0;
+  border: 1px solid rgba(125, 232, 255, .25);
+  border-radius: 4px;
+  color: #d8f5ff;
+  background: rgba(255, 255, 255, .05);
+  font-size: 18px;
+  cursor: pointer;
+}
+.chat-focus-drawer-close:hover { border-color: rgba(125, 232, 255, .6); background: rgba(54, 150, 224, .2); }
+.chat-focus-drawer .primary-button, .chat-focus-drawer .secondary-button { width: 100%; min-height: 34px; font-size: 9px; }
+.desktop-shell.chat-focus-mode.chat-focus-drawer-open .chat-focus-drawer {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(0, -50%);
+  pointer-events: auto;
+}
+.desktop-shell.chat-focus-mode.chat-focus-drawer-open .chat-focus-peek {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-10px, -50%);
+  pointer-events: none;
+}
 .chat-focus-peek {
   position: fixed;
   z-index: 20;
@@ -260,7 +321,7 @@ body::before {
 }
 .desktop-shell.chat-focus-mode .chat-focus-peek:hover { transform: translate(2px, -50%); }
 @media (prefers-reduced-motion: reduce) {
-  .desktop-shell, .sidebar, .sidebar > *, .topbar, .chat-frame-wrap, .chat-focus-peek { transition: none !important; }
+  .desktop-shell, .sidebar, .sidebar > *, .topbar, .chat-frame-wrap, .chat-focus-drawer, .chat-focus-peek { transition: none !important; }
 }
 
 .panel, .bridge-card, .activity-list, .empty-state, .remote-approval-card,

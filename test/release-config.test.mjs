@@ -58,6 +58,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.19': 'NOV 25, 2026 UTC',
     '0.1.18': 'DEC 01, 2026 UTC',
     '0.1.17': 'DEC 01, 2026 UTC',
     '0.1.16': 'DEC 01, 2026 UTC',
@@ -100,21 +101,21 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.18 changelog entry shows the published full-window chat release', () => {
-  assert.equal(packageJson.version, '0.1.18');
+test('current v0.1.19 changelog entry covers the compact drawer and Firefox sign-in user agent', () => {
+  assert.equal(packageJson.version, '0.1.19');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
-  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.18 release notes">');
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.19 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
   const entry = changelogPage.slice(start, end);
-  assert.ok(entry.includes('<small>DEC 01, 2026 UTC</small>'));
+  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
   assert.doesNotMatch(entry, /UNRELEASED/);
-  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.18/Arena-Local-Setup.exe'));
-  assert.ok(entry.includes('full-window mode for the embedded Arena chat'));
-  assert.ok(entry.includes('native chat view bounds'));
-  assert.ok(entry.includes('reduced-motion preferences'));
-  assert.ok(entry.includes('keyboard focus'));
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.19/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('compact quick-controls drawer'));
+  assert.ok(entry.includes('Restore full interface'));
+  assert.ok(entry.includes('Firefox-style user agent'));
+  assert.ok(entry.includes('shared persistent session'));
 });
 
 test('copied Arena prompt fetches the public guide without exposing the pairing key', () => {
