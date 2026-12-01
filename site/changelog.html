@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102a66">
-  <meta name="description" content="Arena Local v0.1.21 expands compact quick controls with connection, permission, workspace, and panel shortcuts.">
+  <meta name="description" content="Arena Local v0.1.22 patches vulnerable transitive dependencies while retaining the current electron-builder major release.">
   <meta property="og:title" content="Updates — Arena Local">
-  <meta property="og:description" content="See what's new in Arena Local v0.1.21: more desktop controls within full-window chat.">
+  <meta property="og:description" content="See what's new in Arena Local v0.1.22: security updates for cross-spawn and minimatch.">
   <title>Updates // Arena Local</title>
   <link rel="canonical" href="https://lumifaye.github.io/ArenaAgent2local/changelog.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -28,8 +28,15 @@
       <main id="main" class="subpage-main">
         <p class="breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span> Updates</p>
         <section class="page-hero page-hero-compact" aria-labelledby="page-title">
-          <div><p class="eyebrow">RELEASE NOTES / DECEMBER 1, 2026 UTC</p><h1 id="page-title">Full-window chat.<br><span>More controls, nearby.</span></h1><p>Version 0.1.21 expands the compact drawer with quick connection, workspace, permission, and panel controls.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.21/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.21 Windows installer">Download v0.1.21 <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.21" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
-          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.21</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Safer foundations.<br><span>Patched dependencies.</span></h1><p>Version 0.1.22 updates vulnerable transitive dependencies without downgrading the current builder.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.22/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.22 Windows installer">Download v0.1.22 <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.22" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
+          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.22</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.22 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.22</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Upgrade cross-spawn to patched 7.1.2, addressing the Windows batch-file command-injection advisory.</li><li>Patch vulnerable builder minimatch consumers to 11.0.10 while keeping legacy glob and file-list consumers on compatible versions.</li><li>Run a clean dependency audit with no known vulnerabilities.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.22/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.22 Windows installer">Download v0.1.22 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
         </section>
 
         <section class="page-section" aria-label="Version 0.1.21 release notes">

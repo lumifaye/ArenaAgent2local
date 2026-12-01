@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
+const require = createRequire(import.meta.url);
+const glob = require('glob');
+const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const packageLock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'));
 const releaseWorkflow = await readFile(new URL('../.github/workflows/windows-release.yml', import.meta.url), 'utf8');
@@ -34,6 +39,19 @@ test('Windows installer artifact name matches the release and Pages download lin
   assert.ok(siteScript.includes(`const installerName = '${expectedInstaller}'`));
 });
 
+test('dependency lockfile patches vulnerable versions without breaking legacy minimatch consumers', () => {
+  assert.equal(packageJson.overrides?.['cross-spawn'], '7.1.2');
+  assert.equal(packageJson.overrides?.['@electron/universal']?.minimatch, '11.0.10');
+  assert.equal(packageJson.overrides?.['app-builder-lib']?.minimatch, '11.0.10');
+  assert.equal(packageLock.packages['node_modules/cross-spawn']?.version, '7.1.2');
+  assert.equal(packageLock.packages['node_modules/app-builder-lib/node_modules/minimatch']?.version, '11.0.10');
+  assert.equal(packageLock.packages['node_modules/@electron/universal/node_modules/minimatch']?.version, '11.0.10');
+  assert.equal(packageLock.packages['node_modules/glob/node_modules/minimatch']?.version, '3.1.5');
+  assert.equal(packageLock.packages['node_modules/dir-compare/node_modules/minimatch']?.version, '3.1.5');
+  assert.equal(packageLock.packages['node_modules/filelist/node_modules/minimatch']?.version, '5.1.9');
+  assert.deepEqual(glob.sync('package.json', { cwd: repositoryRoot }), ['package.json']);
+});
+
 test('desktop control center uses the website electric-blue retro theme', () => {
   assert.ok(desktopUi.includes('href="./desktop-theme.css"'));
   assert.match(desktopTheme, /--electric:\s*#36c7ff/i);
@@ -58,6 +76,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.22': 'NOV 25, 2026 UTC',
     '0.1.21': 'DEC 01, 2026 UTC',
     '0.1.20': 'DEC 01, 2026 UTC',
     '0.1.19': 'DEC 01, 2026 UTC',
@@ -103,10 +122,24 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.21 changelog entry covers expanded quick controls and keeps risky settings deliberate', () => {
-  assert.equal(packageJson.version, '0.1.21');
+test('current v0.1.22 changelog entry documents dependency security fixes', () => {
+  assert.equal(packageJson.version, '0.1.22');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.22 release notes">');
+  assert.notEqual(start, -1);
+  const end = changelogPage.indexOf('</section>', start);
+  const entry = changelogPage.slice(start, end);
+  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
+  assert.doesNotMatch(entry, /UNRELEASED/);
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.22/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('cross-spawn to patched 7.1.2'));
+  assert.ok(entry.includes('builder minimatch consumers to 11.0.10'));
+  assert.ok(entry.includes('legacy glob and file-list consumers on compatible versions'));
+  assert.ok(entry.includes('no known vulnerabilities'));
+});
+
+test('v0.1.21 changelog entry retains the expanded quick controls and safety limits', () => {
   const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.21 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
