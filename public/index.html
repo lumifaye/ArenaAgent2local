@@ -64,15 +64,17 @@
         <p id="sidebarSecurityCopy">Arena can only request scoped actions. File writes, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
       </div>
       <button class="settings-launcher" id="openSettingsBtn" type="button" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsDialog"><span class="settings-launcher-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
-      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.19</span></div>
+      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.20</span></div>
     </aside>
 
     <button class="chat-focus-peek" id="chatFocusPeekBtn" type="button" aria-label="Open Arena Local quick controls" aria-controls="chatFocusDrawer" aria-expanded="false" title="Open Arena Local quick controls"><span aria-hidden="true">›</span></button>
     <section class="chat-focus-drawer" id="chatFocusDrawer" role="dialog" aria-label="Arena Local quick controls" aria-modal="false" aria-hidden="true" inert>
       <div class="chat-focus-drawer-heading"><div><span class="section-eyebrow">ARENA LOCAL</span><h2>Quick controls</h2></div><button class="chat-focus-drawer-close" id="chatFocusDrawerCloseBtn" type="button" aria-label="Close quick controls">×</button></div>
       <p>Full-window chat stays open while you use these controls.</p>
+      <button class="secondary-button" id="chatFocusReloadBtn" type="button">Reload chat ↻</button>
       <button class="secondary-button" id="chatFocusOpenBrowserBtn" type="button">Open Arena in browser ↗</button>
-      <p class="chat-focus-drawer-note">Google sign-in stays in the embedded chat and shares its persistent session. The optional browser button opens a separate Arena session.</p>
+      <button class="secondary-button chat-focus-reset" id="chatFocusResetSignInBtn" type="button">Reset sign-in</button>
+      <p class="chat-focus-drawer-note">Embedded Google sign-in shares a persistent session. Reset clears it from this device; the browser shortcut uses a separate session.</p>
       <button class="primary-button" id="restoreChatFocusBtn" type="button">Restore full interface</button>
     </section>
 

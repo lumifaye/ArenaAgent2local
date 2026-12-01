@@ -58,6 +58,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.20': 'NOV 25, 2026 UTC',
     '0.1.19': 'DEC 01, 2026 UTC',
     '0.1.18': 'DEC 01, 2026 UTC',
     '0.1.17': 'DEC 01, 2026 UTC',
@@ -101,10 +102,26 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.19 changelog entry covers the compact drawer and Firefox sign-in user agent', () => {
-  assert.equal(packageJson.version, '0.1.19');
+test('current v0.1.20 changelog entry covers quick controls and embedded sign-in reset', () => {
+  assert.equal(packageJson.version, '0.1.20');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.20 release notes">');
+  assert.notEqual(start, -1);
+  const end = changelogPage.indexOf('</section>', start);
+  const entry = changelogPage.slice(start, end);
+  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
+  assert.doesNotMatch(entry, /UNRELEASED/);
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.20/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('Reload chat'));
+  assert.ok(entry.includes('Reset sign-in'));
+  assert.ok(entry.includes('persistent sign-in session from this device'));
+  assert.ok(entry.includes('Open Arena in browser'));
+  assert.ok(entry.includes('optional separate session'));
+  assert.ok(entry.includes('Restore full interface'));
+});
+
+test('v0.1.19 changelog entry retains the compact drawer and Firefox sign-in user agent', () => {
   const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.19 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);

@@ -159,7 +159,9 @@ test('embedded arena.ai chat auto-loads by default with a manual-load preference
   assert.ok(desktopUi.includes('id="toggleChatFocusBtn"'), 'Chat should have a control to fill the app window.');
   assert.ok(desktopUi.includes('id="chatFocusPeekBtn"'), 'Full-window chat should leave a chevron for compact quick controls.');
   assert.ok(desktopUi.includes('id="chatFocusDrawer"'), 'The chevron should open a compact side drawer.');
+  assert.ok(desktopUi.includes('id="chatFocusReloadBtn"'), 'The compact drawer should allow reloading the embedded chat.');
   assert.ok(desktopUi.includes('id="chatFocusOpenBrowserBtn"'), 'The compact drawer should offer Arena in the system browser.');
+  assert.ok(desktopUi.includes('id="chatFocusResetSignInBtn"'), 'The compact drawer should allow clearing the embedded sign-in session.');
   assert.ok(desktopUi.includes('id="restoreChatFocusBtn"'), 'The compact drawer should have a separate full-interface restore action.');
   assert.match(desktopAppJs, /function setChatFocusMode\(focused\)/);
   assert.match(desktopAppJs, /function setChatFocusDrawer\(open\)/);
@@ -167,8 +169,13 @@ test('embedded arena.ai chat auto-loads by default with a manual-load preference
   assert.match(desktopAppJs, /toggleChatFocusBtn\?\.addEventListener\('click'/);
   assert.match(desktopAppJs, /chatFocusPeekBtn\?\.addEventListener\('click', \(\) => setChatFocusDrawer\(true\)\)/);
   assert.match(desktopAppJs, /chatFocusDrawerCloseBtn\?\.addEventListener\('click', \(\) => setChatFocusDrawer\(false\)\)/);
+  assert.match(desktopAppJs, /chatFocusReloadBtn\?\.addEventListener\('click', \(\) => \{ void reloadArenaChat\(\); \}\)/);
   assert.match(desktopAppJs, /chatFocusOpenBrowserBtn\?\.addEventListener\('click', \(\) => \{ void openArenaChatInBrowser\(\); \}\)/);
+  assert.match(desktopAppJs, /chatFocusResetSignInBtn\?\.addEventListener\('click', \(\) => \{ void resetArenaChatSession\(\); \}\)/);
   assert.match(desktopAppJs, /restoreChatFocusBtn\?\.addEventListener\('click', \(\) => setChatFocusMode\(false\)\)/);
+  assert.match(desktopAppJs, /if \(els\.chatFocusReloadBtn\) els\.chatFocusReloadBtn\.disabled = true/);
+  assert.match(desktopAppJs, /if \(els\.chatFocusReloadBtn\) els\.chatFocusReloadBtn\.disabled = false/);
+  assert.match(desktopTheme, /\.chat-focus-drawer \.chat-focus-reset:hover:not\(:disabled\)/);
   assert.match(desktopAppJs, /chatFocusPeekBtn: \$\('#chatFocusPeekBtn'\)/);
   const drawerHandler = desktopAppJs.slice(desktopAppJs.indexOf('function syncChatFocusDrawerState('), desktopAppJs.indexOf('function setChatFocusMode('));
   assert.match(drawerHandler, /setAttribute\('aria-hidden', String\(!isOpen\)\)/);

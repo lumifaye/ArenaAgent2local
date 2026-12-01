@@ -178,7 +178,9 @@ const els = {
   chatFocusPeekBtn: $('#chatFocusPeekBtn'),
   chatFocusDrawer: $('#chatFocusDrawer'),
   chatFocusDrawerCloseBtn: $('#chatFocusDrawerCloseBtn'),
+  chatFocusReloadBtn: $('#chatFocusReloadBtn'),
   chatFocusOpenBrowserBtn: $('#chatFocusOpenBrowserBtn'),
+  chatFocusResetSignInBtn: $('#chatFocusResetSignInBtn'),
   restoreChatFocusBtn: $('#restoreChatFocusBtn'),
   chatFrameWrap: $('#chatFrameWrap'),
   chatPlaceholder: $('#chatPlaceholder'),
@@ -397,6 +399,7 @@ function beginArenaChatLoad() {
   if (els.chatFallback) els.chatFallback.hidden = true;
   if (els.chatLoading) els.chatLoading.hidden = false;
   if (els.reloadArenaChatBtn) els.reloadArenaChatBtn.disabled = true;
+  if (els.chatFocusReloadBtn) els.chatFocusReloadBtn.disabled = true;
   setChatBadge('LOADING…');
   scheduleArenaChatBoundsUpdate();
   clearTimeout(arenaChatWatchdog);
@@ -413,6 +416,7 @@ function failArenaChat(message) {
   if (els.chatFallback) els.chatFallback.hidden = false;
   if (els.chatFallbackCopy) els.chatFallbackCopy.textContent = message;
   if (els.reloadArenaChatBtn) els.reloadArenaChatBtn.disabled = !arenaChatCreated;
+  if (els.chatFocusReloadBtn) els.chatFocusReloadBtn.disabled = false;
   setChatBadge('OFFLINE');
   scheduleArenaChatBoundsUpdate();
 }
@@ -425,6 +429,7 @@ function completeArenaChatLoad() {
   if (els.chatLoading) els.chatLoading.hidden = true;
   if (els.chatFallback) els.chatFallback.hidden = true;
   if (els.reloadArenaChatBtn) els.reloadArenaChatBtn.disabled = false;
+  if (els.chatFocusReloadBtn) els.chatFocusReloadBtn.disabled = false;
   setChatBadge('LIVE', true);
   scheduleArenaChatBoundsUpdate();
 }
@@ -2311,7 +2316,9 @@ function registerChatHandlers() {
   });
   els.chatFocusPeekBtn?.addEventListener('click', () => setChatFocusDrawer(true));
   els.chatFocusDrawerCloseBtn?.addEventListener('click', () => setChatFocusDrawer(false));
+  els.chatFocusReloadBtn?.addEventListener('click', () => { void reloadArenaChat(); });
   els.chatFocusOpenBrowserBtn?.addEventListener('click', () => { void openArenaChatInBrowser(); });
+  els.chatFocusResetSignInBtn?.addEventListener('click', () => { void resetArenaChatSession(); });
   els.restoreChatFocusBtn?.addEventListener('click', () => setChatFocusMode(false));
   els.reloadArenaChatBtn?.addEventListener('click', () => reloadArenaChat());
   els.retryArenaChatBtn?.addEventListener('click', () => reloadArenaChat());
