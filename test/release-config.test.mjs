@@ -58,6 +58,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.18': 'DEC 01, 2026 UTC',
     '0.1.17': 'DEC 01, 2026 UTC',
     '0.1.16': 'DEC 01, 2026 UTC',
     '0.1.15': 'DEC 01, 2026 UTC',
@@ -99,7 +100,7 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.18 release notes cover full-window chat and versioned downloads', () => {
+test('current v0.1.18 changelog entry shows the published full-window chat release', () => {
   assert.equal(packageJson.version, '0.1.18');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
@@ -107,7 +108,8 @@ test('current v0.1.18 release notes cover full-window chat and versioned downloa
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
   const entry = changelogPage.slice(start, end);
-  assert.ok(entry.includes('<small>UNRELEASED</small>'));
+  assert.ok(entry.includes('<small>DEC 01, 2026 UTC</small>'));
+  assert.doesNotMatch(entry, /UNRELEASED/);
   assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.18/Arena-Local-Setup.exe'));
   assert.ok(entry.includes('full-window mode for the embedded Arena chat'));
   assert.ok(entry.includes('native chat view bounds'));
