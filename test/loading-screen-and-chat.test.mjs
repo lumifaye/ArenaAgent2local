@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { clampArenaChatBounds } from '../desktop/arena-chat-bounds.mjs';
-import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatGoogleSignInUrl, isArenaChatPageUrlAllowed, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from '../desktop/arena-chat.mjs';
+import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPageUrlAllowed, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from '../desktop/arena-chat.mjs';
 
 const desktopUi = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
 const desktopTheme = await readFile(new URL('../public/desktop-theme.css', import.meta.url), 'utf8');
@@ -12,7 +12,7 @@ const desktopPreload = await readFile(new URL('../desktop/preload.cjs', import.m
 const arenaChatPreload = await readFile(new URL('../desktop/arena-chat-preload.cjs', import.meta.url), 'utf8');
 const agentGuide = (await readFile(new URL('../site/agents.md', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 
-test('Google sign-in is browser-only while Arena chat navigation remains HTTPS-allowlisted', () => {
+test('Google sign-in stays in the HTTPS-allowlisted Arena chat session', () => {
   assert.equal(ARENA_CHAT_URL, 'https://arena.ai/');
   assert.equal(ARENA_BTW_CHAT_URL, 'https://arena.ai/chat/direct?model_a=claude-sonnet-5-5-high');
   assert.equal(isArenaChatUrlAllowed(ARENA_BTW_CHAT_URL), true);
@@ -21,51 +21,46 @@ test('Google sign-in is browser-only while Arena chat navigation remains HTTPS-a
   for (const url of [
     'https://arena.ai/',
     'https://chat.lmarena.ai/',
+    'https://accounts.google.com/o/oauth2/',
     'https://challenges.cloudflare.com/',
   ]) {
     assert.equal(isArenaChatUrlAllowed(url), true, `${url} should be allowed inside the app.`);
   }
-  for (const url of [
-    'https://accounts.google.com/o/oauth2/',
-    'https://accounts.google.com.attacker.example/',
-    'http://accounts.google.com/',
-    'https://user:password@accounts.google.com/',
-    'https://accounts.google.com:8443/',
-  ]) {
-    assert.equal(isArenaChatGoogleSignInUrl(url), url === 'https://accounts.google.com/o/oauth2/', `${url} should match only secure Google sign-in URLs.`);
-    assert.equal(isArenaChatUrlAllowed(url), false, `${url} must not load inside the app.`);
-    assert.equal(isArenaChatPopupUrlAllowed(url), false, `${url} must not create an in-app popup.`);
-  }
+  assert.equal(isArenaChatPageUrlAllowed('https://accounts.google.com/o/oauth2/'), false);
   for (const url of [
     'http://arena.ai/',
+    'http://accounts.google.com/',
     'https://arena.ai.attacker.example/',
+    'https://accounts.google.com.attacker.example/',
     'https://notarena.ai/',
     'https://user:password@arena.ai/',
     'https://arena.ai:8443/',
+    'https://accounts.google.com:8443/',
     'file:///etc/passwd',
     'javascript:alert(1)',
     'about:blank',
   ]) {
     assert.equal(isArenaChatUrlAllowed(url), false, `${url} should be blocked for navigation.`);
   }
+  assert.equal(isArenaChatPopupUrlAllowed('https://accounts.google.com/o/oauth2/'), true, 'Secure Google auth popups are allowlisted.');
   assert.equal(isArenaChatPopupUrlAllowed('about:blank'), true, 'OAuth may create an empty popup before its provider URL is known.');
   assert.equal(isArenaChatPopupUrlAllowed('about:blank#unsafe'), false, 'Only the exact initial empty document should be allowed.');
   assert.equal(isArenaChatPopupUrlAllowed('javascript:alert(1)'), false, 'Blank-popup support must not allow script URLs.');
 });
 
-test('Google sign-in handoff opens the fixed Arena URL in the system browser', () => {
-  assert.match(desktopMain, /function openArenaChatForGoogleSignIn\(\) \{[\s\S]*?shell\.openExternal\(ARENA_CHAT_URL\)/);
-  assert.match(desktopMain, /if \(isArenaChatGoogleSignInUrl\(targetUrl\)\) \{\s*event\.preventDefault\(\);\s*onGoogleSignIn\?\.\(\);\s*openArenaChatForGoogleSignIn\(\)/);
-  assert.match(desktopMain, /if \(isArenaChatGoogleSignInUrl\(url\)\) \{[\s\S]*?openArenaChatForGoogleSignIn\(\);[\s\S]*?return \{ action: 'deny' \}/);
-  assert.match(desktopMain, /guardArenaChatWindowContents\(childWindow\.webContents, \(\) => childWindow\.close\(\)\)/);
-  assert.match(desktopMain, /sendArenaChatEvent\('browser-sign-in', GOOGLE_BROWSER_SIGN_IN_MESSAGE\)/);
-  assert.match(desktopAppJs, /event\?\.type === 'browser-sign-in'/);
-  assert.match(desktopAppJs, /setChatBadge\('BROWSER SIGN-IN'\)/);
-  assert.match(desktopAppJs, /chatFallbackTitle\.textContent = 'Continue chatting in your browser'/);
-  assert.ok(desktopUi.includes('id="chatFallbackTitle"'));
-  assert.ok(desktopUi.includes('Google sign-in opens Arena.ai in your default browser; choose Continue with Google there.'));
-  assert.ok(desktopUi.includes('Browser and embedded-chat sessions are separate'));
-  assert.ok(desktopUi.includes('signing in through your system browser does not sign in this panel'));
+test('Google auth popups stay sandboxed and share the embedded chat session', () => {
+  assert.match(desktopMain, /function arenaChatPopupOptions\(\) \{[\s\S]*?partition: ARENA_CHAT_PARTITION/);
+  assert.match(desktopMain, /if \(!isArenaChatPopupUrlAllowed\(url\)\) return \{ action: 'deny' \}/);
+  assert.match(desktopMain, /return \{ action: 'allow', overrideBrowserWindowOptions: arenaChatPopupOptions\(\) \}/);
+  assert.match(desktopMain, /guardArenaChatWindowContents\(childWindow\.webContents\)/);
+  assert.match(desktopMain, /partition: ARENA_CHAT_PARTITION/);
+  assert.match(desktopMain, /nodeIntegration: false/);
+  assert.match(desktopMain, /sandbox: true/);
+  assert.doesNotMatch(desktopMain, /openArenaChatForGoogleSignIn/);
+  assert.doesNotMatch(desktopAppJs, /browser-sign-in/);
+  assert.ok(desktopUi.includes('Google authentication stays in Arena Local'));
+  assert.ok(desktopUi.includes('sandboxed sign-in popups share the embedded chat’s persistent session'));
+  assert.ok(desktopUi.includes('Sandboxed sign-in popups share that session'));
 });
 
 test('/btw consumes the chat composer command and opens a secure direct Arena window', () => {

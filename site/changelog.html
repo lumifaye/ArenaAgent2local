@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102a66">
-  <meta name="description" content="Arena Local v0.1.15 opens Arena.ai in your default browser for Google sign-in and clarifies that browser and embedded chat sessions are separate.">
+  <meta name="description" content="Arena Local v0.1.16 keeps Google sign-in inside a sandboxed in-app popup that shares the embedded chat's persistent session.">
   <meta property="og:title" content="Updates — Arena Local">
-  <meta property="og:description" content="See what's new in Arena Local v0.1.15, including browser-based Google sign-in and separate browser and embedded-chat sessions.">
+  <meta property="og:description" content="See what's new in Arena Local v0.1.16, including sandboxed Google sign-in that shares the embedded chat's persistent session.">
   <title>Updates // Arena Local</title>
   <link rel="canonical" href="https://lumifaye.github.io/ArenaAgent2local/changelog.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -28,8 +28,15 @@
       <main id="main" class="subpage-main">
         <p class="breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span> Updates</p>
         <section class="page-hero page-hero-compact" aria-labelledby="page-title">
-          <div><p class="eyebrow">RELEASE NOTES / DECEMBER 1, 2026 UTC</p><h1 id="page-title">More to work with.<br><span>Release notes, ready to install.</span></h1><p>Version 0.1.15 opens Arena.ai in your default browser for Google sign-in and explains that browser and embedded-chat sessions are separate.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.15/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.15 Windows installer">Download v0.1.15 <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.15" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
-          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.15</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+          <div><p class="eyebrow">RELEASE NOTES / UNRELEASED</p><h1 id="page-title">More to work with.<br><span>Release notes, ready to install.</span></h1><p>Version 0.1.16 keeps Google sign-in in a sandboxed in-app popup that shares the embedded chat's persistent session.</p></div>
+          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.16</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.16 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.16</span><small>UNRELEASED</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Keep Google sign-in within sandboxed Arena Local windows instead of opening Arena.ai's home page in a separate system-browser session.</li><li>Share the persistent <code>persist:arena-chat</code> session between Google auth popups and the embedded chat, so successful sign-in is available to the chat.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">HARDENED</span><ul><li>Continue restricting auth windows to HTTPS hosts on the app's explicit allowlist; unrelated external navigation remains blocked.</li></ul></div>
+          </div></article>
         </section>
 
         <section class="page-section" aria-label="Version 0.1.15 release notes">

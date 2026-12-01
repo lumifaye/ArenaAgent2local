@@ -12,12 +12,11 @@ import { listWorkspace, readWorkspaceFile, resolveWorkspaceRoot } from '../src/w
 import { assertTrustedUiEvent as assertTrustedDesktopUiEvent } from './trusted-ui.mjs';
 import { clampArenaChatBounds } from './arena-chat-bounds.mjs';
 import { formatArenaPersonalizationPrompt, normalizeAppearancePreferences, normalizeArenaPersonalization } from './arena-preferences.mjs';
-import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatGoogleSignInUrl, isArenaChatPageUrlAllowed, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from './arena-chat.mjs';
+import { ARENA_BTW_CHAT_URL, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPageUrlAllowed, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from './arena-chat.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_ENTRY_PATH = path.resolve(HERE, '..', 'public', 'index.html');
 const DEFAULT_PERMISSION_MODE = 'ask';
-const GOOGLE_BROWSER_SIGN_IN_MESSAGE = 'Google sign-in must be started in your default browser. Arena.ai is open there; choose Continue with Google and continue chatting in that browser. Its session is separate from the embedded app.';
 const FULL_NO_ASK_WARNING = 'you are SERIOUSLY playing with fire right now. please do NOT use this on a main computer and instead ONLY use this on a computer you do NOT care about at all. I\'m serious. like. really serious. PLEASE. LISTEN. this setting is for purely expiermental purposes';
 const FULL_NO_ASK_WAIT_MS = 30_000;
 const FULL_NO_ASK_CHALLENGE_TTL_MS = 3 * 60_000;
@@ -1254,43 +1253,20 @@ function sendArenaChatEvent(type, message = '') {
   mainWindow.webContents.send('arena:chat-event', { type, message });
 }
 
-function openArenaChatForGoogleSignIn() {
-  void shell.openExternal(ARENA_CHAT_URL)
-    .then(() => sendArenaChatEvent('browser-sign-in', GOOGLE_BROWSER_SIGN_IN_MESSAGE))
-    .catch((error) => {
-      const reason = error?.message || 'The default browser could not be opened.';
-      sendArenaChatEvent('failed', `Could not open Arena.ai for Google sign-in: ${reason} Use the Open in browser button to continue.`);
-    });
-}
-
-function guardArenaChatWindowContents(contents, onGoogleSignIn = null) {
-  const handleNavigation = (event, targetUrl) => {
-    if (isArenaChatGoogleSignInUrl(targetUrl)) {
-      event.preventDefault();
-      onGoogleSignIn?.();
-      openArenaChatForGoogleSignIn();
-      return;
-    }
+function guardArenaChatWindowContents(contents) {
+  contents.on('will-navigate', (event, targetUrl) => {
     if (!isArenaChatUrlAllowed(targetUrl)) event.preventDefault();
-  };
-  contents.on('will-navigate', handleNavigation);
-  contents.on('will-redirect', handleNavigation);
+  });
+  contents.on('will-redirect', (event, targetUrl) => {
+    if (!isArenaChatUrlAllowed(targetUrl)) event.preventDefault();
+  });
   contents.setWindowOpenHandler(({ url }) => {
-    if (isArenaChatGoogleSignInUrl(url)) {
-      onGoogleSignIn?.();
-      openArenaChatForGoogleSignIn();
-      return { action: 'deny' };
-    }
+    // OAuth providers may open about:blank, then navigate it to an allowlisted sign-in host.
     if (!isArenaChatPopupUrlAllowed(url)) return { action: 'deny' };
     return { action: 'allow', overrideBrowserWindowOptions: arenaChatPopupOptions() };
   });
   contents.on('did-create-window', (childWindow, details) => {
     childWindow.setMenuBarVisibility(false);
-    if (isArenaChatGoogleSignInUrl(details.url)) {
-      childWindow.close();
-      openArenaChatForGoogleSignIn();
-      return;
-    }
     if (!isArenaChatPopupUrlAllowed(details.url)) {
       childWindow.close();
       return;
@@ -1298,7 +1274,7 @@ function guardArenaChatWindowContents(contents, onGoogleSignIn = null) {
     childWindow.center();
     childWindow.show();
     childWindow.focus();
-    guardArenaChatWindowContents(childWindow.webContents, () => childWindow.close());
+    guardArenaChatWindowContents(childWindow.webContents);
   });
 }
 

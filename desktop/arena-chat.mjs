@@ -5,6 +5,7 @@ export const ARENA_CHAT_PARTITION = 'persist:arena-chat';
 const ARENA_CHAT_ALLOWED_HOSTS = [
   'arena.ai',
   'lmarena.ai',
+  'google.com',
   'challenges.cloudflare.com',
 ];
 const ARENA_CHAT_PAGE_HOSTS = ['arena.ai', 'lmarena.ai'];
@@ -23,19 +24,14 @@ function isHostOrSubdomain(host, allowedHosts) {
   return allowedHosts.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
 }
 
-export function isArenaChatGoogleSignInUrl(rawUrl) {
-  const host = getSecureArenaChatHost(rawUrl);
-  return Boolean(host && isHostOrSubdomain(host, ['google.com']));
-}
-
 export function isArenaChatUrlAllowed(rawUrl) {
   const host = getSecureArenaChatHost(rawUrl);
   return Boolean(host && isHostOrSubdomain(host, ARENA_CHAT_ALLOWED_HOSTS));
 }
 
 // OAuth providers often create an about:blank window before navigating it to the
-// provider. Permit only that initial empty document; Google navigation is handed
-// off to the system browser instead of being allowed inside the app.
+// provider. Permit only that initial empty document; all subsequent navigation
+// remains restricted to the HTTPS allowlist.
 export function isArenaChatPageUrlAllowed(rawUrl) {
   const host = getSecureArenaChatHost(rawUrl);
   return Boolean(host && isHostOrSubdomain(host, ARENA_CHAT_PAGE_HOSTS));

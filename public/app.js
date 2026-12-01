@@ -179,7 +179,6 @@ const els = {
   chatPlaceholder: $('#chatPlaceholder'),
   chatLoading: $('#chatLoading'),
   chatFallback: $('#chatFallback'),
-  chatFallbackTitle: $('#chatFallbackTitle'),
   chatFallbackCopy: $('#chatFallbackCopy'),
   loadArenaChatBtn: $('#loadArenaChatBtn'),
   reloadArenaChatBtn: $('#reloadArenaChatBtn'),
@@ -407,7 +406,6 @@ function failArenaChat(message) {
   clearTimeout(arenaChatWatchdog);
   if (els.chatLoading) els.chatLoading.hidden = true;
   if (els.chatFallback) els.chatFallback.hidden = false;
-  if (els.chatFallbackTitle) els.chatFallbackTitle.textContent = 'arena.ai could not load here';
   if (els.chatFallbackCopy) els.chatFallbackCopy.textContent = message;
   if (els.reloadArenaChatBtn) els.reloadArenaChatBtn.disabled = !arenaChatCreated;
   setChatBadge('OFFLINE');
@@ -428,12 +426,7 @@ function completeArenaChatLoad() {
 
 function handleArenaChatEvent(event) {
   if (event?.type === 'loaded') completeArenaChatLoad();
-  else if (event?.type === 'browser-sign-in') {
-    arenaChatCreated = true;
-    failArenaChat(event.message || 'Google sign-in must be started in your default browser. Arena.ai is open there; choose Continue with Google and continue chatting in that browser. Its session is separate from the embedded app.');
-    if (els.chatFallbackTitle) els.chatFallbackTitle.textContent = 'Continue chatting in your browser';
-    setChatBadge('BROWSER SIGN-IN');
-  } else if (event?.type === 'failed') {
+  else if (event?.type === 'failed') {
     arenaChatCreated = true;
     failArenaChat(event.message || 'arena.ai could not load. Retry the embedded chat or open it in your browser.');
   }
