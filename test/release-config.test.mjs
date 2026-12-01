@@ -58,7 +58,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
-    '0.1.15': 'UNRELEASED',
+    '0.1.15': 'DEC 01, 2026 UTC',
     '0.1.14': 'NOV 28, 2026 UTC',
     '0.1.13': 'NOV 27, 2026 UTC',
     '0.1.12': 'NOV 27, 2026 UTC',
@@ -79,14 +79,12 @@ test('updates page shows release publication dates and links to versioned instal
     const end = changelogPage.indexOf('</section>', start);
     const entry = changelogPage.slice(start, end);
     assert.ok(entry.includes(`<small>${date}</small>`), `${version} should show its actual publication date.`);
-    if (date !== 'UNRELEASED') {
-      const installerUrl = `https://github.com/lumifaye/ArenaAgent2local/releases/download/v${version}/Arena-Local-Setup.exe`;
-      assert.ok(entry.includes(installerUrl), `${version} should link directly to its own installer.`);
-    }
+    const installerUrl = `https://github.com/lumifaye/ArenaAgent2local/releases/download/v${version}/Arena-Local-Setup.exe`;
+    assert.ok(entry.includes(installerUrl), `${version} should link directly to its own installer.`);
   }
 });
 
-test('current changelog entry describes browser-based Google sign-in before publication', () => {
+test('current changelog entry is published with its actual date and browser-based Google sign-in notes', () => {
   assert.equal(packageJson.version, '0.1.15');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
@@ -94,8 +92,9 @@ test('current changelog entry describes browser-based Google sign-in before publ
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
   const entry = changelogPage.slice(start, end);
-  assert.ok(entry.includes('<small>UNRELEASED</small>'));
-  assert.doesNotMatch(entry, /releases\/download\/v0\.1\.15\/Arena-Local-Setup\.exe/);
+  assert.ok(entry.includes('<small>DEC 01, 2026 UTC</small>'));
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.15/Arena-Local-Setup.exe'));
+  assert.doesNotMatch(entry, /UNRELEASED/);
   assert.ok(entry.includes('Open Arena.ai in your default browser when Google sign-in is requested'));
   assert.ok(entry.includes('browser and embedded-chat sessions are separate'));
 });
