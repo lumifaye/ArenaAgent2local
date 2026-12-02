@@ -73,7 +73,7 @@ struct AppState {
   Page page = Page::Home;
   std::wstring workspace;
   std::wstring theme = L"arena";
-  std::wstring version = L"0.1.23";
+  std::wstring version = L"0.1.24";
   fs::path themeFile;
   Palette palette{};
   std::vector<FileItem> files;
@@ -657,7 +657,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
   g.theme = argumentValue(args, L"--theme");
   if (g.theme.empty()) g.theme = L"arena";
   g.version = argumentValue(args, L"--version");
-  if (g.version.empty()) g.version = L"0.1.23";
+  if (g.version.empty()) g.version = L"0.1.24";
   const std::wstring themePath = argumentValue(args, L"--theme-file");
   if (!themePath.empty()) g.themeFile = fs::path(themePath);
   if (!g.workspace.empty()) {

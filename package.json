@@ -1,6 +1,6 @@
 {
   "name": "arena-local-desktop",
-  "version": "0.1.23",
+  "version": "0.1.24",
   "private": true,
   "description": "A permissioned desktop bridge for Arena Bash requests, scoped files, optional public web search and scraping, a local Git and GitHub workbench, and Roblox Studio MCP.",
   "type": "module",
@@ -60,10 +60,10 @@
     "win": {
       "target": "nsis",
       "artifactName": "Arena-Local-Setup.${ext}",
-      "extraResources": [
+      "extraFiles": [
         {
           "from": "native/windows/ArenaLocalBeta.exe",
-          "to": "native/windows/ArenaLocalBeta.exe"
+          "to": "ArenaLocalBeta.exe"
         }
       ]
     },

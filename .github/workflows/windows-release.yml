@@ -79,11 +79,64 @@ jobs:
           }
           Write-Host "Built $installer"
 
+      - name: Verify packaged C++ beta is beside Arena Local and can launch
+        shell: pwsh
+        run: |
+          $beta = Join-Path $PWD 'release/win-unpacked/ArenaLocalBeta.exe'
+          $mainExecutable = Join-Path $PWD 'release/win-unpacked/Arena Local.exe'
+          if (-not (Test-Path -LiteralPath $beta -PathType Leaf)) {
+            Get-ChildItem 'release/win-unpacked' -ErrorAction SilentlyContinue | Format-Table Name, Length
+            throw "Expected packaged beta beside the main application at '$beta'."
+          }
+          if (-not (Test-Path -LiteralPath $mainExecutable -PathType Leaf)) {
+            throw "Expected main application executable '$mainExecutable' was not produced."
+          }
+
+          $smokeWorkspace = Join-Path $env:RUNNER_TEMP 'arena-local-cpp-beta-smoke'
+          New-Item -ItemType Directory -Force -Path $smokeWorkspace | Out-Null
+          $process = $null
+          try {
+            $process = Start-Process -FilePath $beta -ArgumentList @('--workspace', $smokeWorkspace, '--theme', 'arena', '--version', (Get-Content package.json -Raw | ConvertFrom-Json).version) -PassThru
+            Start-Sleep -Seconds 2
+            $process.Refresh()
+            if ($process.HasExited) {
+              throw "Packaged C++ beta exited during launch smoke test with code $($process.ExitCode)."
+            }
+            Write-Host "Packaged beta launched and remained active: $beta"
+          } finally {
+            if ($process) {
+              $process.Refresh()
+              if (-not $process.HasExited) {
+                Stop-Process -Id $process.Id -Force
+                $process.WaitForExit(5000)
+              }
+            }
+            Remove-Item -LiteralPath $smokeWorkspace -Recurse -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Verify native beta executable exists
+        shell: pwsh
+        run: |
+          $beta = 'native/windows/ArenaLocalBeta.exe'
+          if (-not (Test-Path $beta)) {
+            Get-ChildItem native/windows -ErrorAction SilentlyContinue | Format-Table Name, Length
+            throw "Expected native beta executable '$beta' was not produced."
+          }
+          Write-Host "Built $beta"
+
       - name: Upload installer as a workflow artifact
         uses: actions/upload-artifact@v7
         with:
           name: Arena-Local-Setup
           path: release/Arena-Local-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload standalone C++ beta as a workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ArenaLocalBeta
+          path: native/windows/ArenaLocalBeta.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -101,8 +154,16 @@ jobs:
           name: Arena-Local-Setup
           path: release
 
-      - name: Generate installer SHA-256 checksum
-        run: sha256sum release/Arena-Local-Setup.exe | awk '{ print $1 "  Arena-Local-Setup.exe" }' > release/Arena-Local-Setup.exe.sha256
+      - name: Download standalone C++ beta artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: ArenaLocalBeta
+          path: release
+
+      - name: Generate release SHA-256 checksums
+        run: |
+          sha256sum release/Arena-Local-Setup.exe | awk '{ print $1 "  Arena-Local-Setup.exe" }' > release/Arena-Local-Setup.exe.sha256
+          sha256sum release/ArenaLocalBeta.exe | awk '{ print $1 "  ArenaLocalBeta.exe" }' > release/ArenaLocalBeta.exe.sha256
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v3
@@ -113,6 +174,8 @@ jobs:
           files: |
             release/Arena-Local-Setup.exe
             release/Arena-Local-Setup.exe.sha256
+            release/ArenaLocalBeta.exe
+            release/ArenaLocalBeta.exe.sha256
           fail_on_unmatched_files: true
           overwrite_files: true
         env:

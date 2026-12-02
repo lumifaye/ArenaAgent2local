@@ -566,10 +566,23 @@ function requireLocalWorkspace(action) {
   return workspaceRoot;
 }
 
-function cppBetaExecutablePath() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'native', 'windows', 'ArenaLocalBeta.exe')
-    : path.join(HERE, '..', 'native', 'windows', 'ArenaLocalBeta.exe');
+function cppBetaExecutableCandidates() {
+  if (!app.isPackaged) return [path.join(HERE, '..', 'native', 'windows', 'ArenaLocalBeta.exe')];
+  return [
+    path.join(path.dirname(process.execPath), 'ArenaLocalBeta.exe'),
+    path.join(process.resourcesPath, 'native', 'windows', 'ArenaLocalBeta.exe'),
+  ];
+}
+
+async function findCppBetaExecutable() {
+  const candidates = cppBetaExecutableCandidates();
+  for (const candidate of candidates) {
+    try {
+      await fs.access(candidate);
+      return candidate;
+    } catch { /* Try the next packaging location. */ }
+  }
+  throw new Error(`The native C++ beta executable was not found. Checked: ${candidates.join('; ')}`);
 }
 
 async function restoreElectronAfterCppBeta(child) {
@@ -610,10 +623,7 @@ async function launchCppBetaWindow() {
   if (tunnelListener || tunnelStartPromise || tunnelStopPromise) throw new Error('Stop the remote connection before opening the limited C++ beta.');
   assertNoActiveRemoteTasks('opening the limited C++ beta');
 
-  const executable = cppBetaExecutablePath();
-  try { await fs.access(executable); }
-  catch { throw new Error('The native C++ beta is not installed in this build. Rebuild the Windows app with the C++ beta target enabled.'); }
-
+  const executable = await findCppBetaExecutable();
   const themeFile = path.join(app.getPath('userData'), 'cpp-beta-theme.txt');
   await fs.rm(themeFile, { force: true });
   const child = spawn(executable, [

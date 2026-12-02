@@ -123,13 +123,19 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.23 release documents the phased native beta and keeps package versions aligned', () => {
-  assert.equal(packageJson.version, '0.1.23');
+test('current v0.1.24 package fixes C++ beta packaging and aligns package versions', () => {
+  assert.equal(packageJson.version, '0.1.24');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
-  assert.ok(desktopUi.includes('id="appVersion">v0.1.23</span>'));
+  assert.ok(desktopUi.includes('id="appVersion">v0.1.24</span>'));
   assert.ok(releaseWorkflow.includes('npm run build:cpp:win'));
-  assert.equal(packageJson.build.win.extraResources[0].from, 'native/windows/ArenaLocalBeta.exe');
+  assert.ok(releaseWorkflow.includes('name: ArenaLocalBeta'));
+  assert.ok(releaseWorkflow.includes('release/ArenaLocalBeta.exe.sha256'));
+  assert.equal(packageJson.build.win.extraFiles[0].from, 'native/windows/ArenaLocalBeta.exe');
+  assert.equal(packageJson.build.win.extraFiles[0].to, 'ArenaLocalBeta.exe');
+});
+
+test('v0.1.23 changelog entry retains the phased native beta release notes', () => {
   const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.23 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);

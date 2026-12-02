@@ -26,15 +26,21 @@ test('C++ beta Settings handoff is wired through a trusted Windows x64 Electron 
   assert.match(main, /stdio: 'ignore'/);
   assert.match(main, /mainWindow\.hide\(\)/);
   assert.match(main, /mainWindow\.show\(\);\s*mainWindow\.focus\(\)/);
+  assert.match(main, /path\.dirname\(process\.execPath\), 'ArenaLocalBeta\.exe'/);
+  assert.match(main, /process\.resourcesPath, 'native', 'windows', 'ArenaLocalBeta\.exe'/);
   assert.doesNotMatch(main, /cpp-beta-workspace/);
   assert.doesNotMatch(main, /'--workspace-file'/);
   assert.match(cpp, /does not change Electron's Arena access scope/);
 });
 
 test('Windows package and release workflow include the compiled native beta', () => {
-  assert.equal(packageJson.build.win.extraResources[0].from, 'native/windows/ArenaLocalBeta.exe');
-  assert.equal(packageJson.build.win.extraResources[0].to, 'native/windows/ArenaLocalBeta.exe');
+  assert.equal(packageJson.build.win.extraFiles[0].from, 'native/windows/ArenaLocalBeta.exe');
+  assert.equal(packageJson.build.win.extraFiles[0].to, 'ArenaLocalBeta.exe');
   assert.match(workflow, /npm run build:cpp:win/);
+  assert.match(workflow, /release\/win-unpacked\/ArenaLocalBeta\.exe/);
+  assert.match(workflow, /Start-Process -FilePath \$beta/);
+  assert.match(workflow, /name: ArenaLocalBeta/);
+  assert.match(workflow, /release\/ArenaLocalBeta\.exe\.sha256/);
   assert.match(cpp, /int WINAPI wWinMain/);
   assert.match(cpp, /kMaxPreviewBytes = 256 \* 1024/);
   assert.match(cpp, /FILE_FLAG_OPEN_REPARSE_POINT/);

@@ -2257,9 +2257,9 @@ async function chooseWorkspace() {
 async function launchCppBeta() {
   els.launchCppBetaBtn.disabled = true;
   els.cppBetaStatus.textContent = 'Starting the native C++ beta…';
-  els.settingsDialog.close();
   try {
     await window.arenaLocal.launchCppBeta();
+    els.settingsDialog.close();
   } catch (error) {
     syncSettingsForm(appState);
     els.cppBetaStatus.textContent = error.message || 'The C++ beta could not be started.';
