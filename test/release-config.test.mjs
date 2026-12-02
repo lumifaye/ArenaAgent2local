@@ -35,6 +35,7 @@ test('Windows installer artifact name matches the release and Pages download lin
   assert.ok(releaseWorkflow.includes(`${expectedInstaller}.sha256`));
   assert.ok(releaseWorkflow.includes('sha256sum release/Arena-Local-Setup.exe'));
   assert.ok(siteHtml.includes(`releases/latest/download/${expectedInstaller}`));
+  assert.ok(downloadPage.includes('separate beta download'));
   assert.ok(downloadPage.includes('id="checksumLink"'));
   assert.ok(siteScript.includes(`const installerName = '${expectedInstaller}'`));
 });
@@ -76,6 +77,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.24': 'NOV 25, 2026 UTC',
     '0.1.23': 'NOV 25, 2026 UTC',
     '0.1.22': 'NOV 25, 2026 UTC',
     '0.1.21': 'DEC 01, 2026 UTC',
@@ -123,7 +125,7 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.24 package fixes C++ beta packaging and aligns package versions', () => {
+test('current v0.1.24 release fixes C++ beta packaging and aligns package versions', () => {
   assert.equal(packageJson.version, '0.1.24');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
@@ -133,6 +135,18 @@ test('current v0.1.24 package fixes C++ beta packaging and aligns package versio
   assert.ok(releaseWorkflow.includes('release/ArenaLocalBeta.exe.sha256'));
   assert.equal(packageJson.build.win.extraFiles[0].from, 'native/windows/ArenaLocalBeta.exe');
   assert.equal(packageJson.build.win.extraFiles[0].to, 'ArenaLocalBeta.exe');
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.24 release notes">');
+  assert.notEqual(start, -1);
+  const end = changelogPage.indexOf('</section>', start);
+  const entry = changelogPage.slice(start, end);
+  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
+  assert.doesNotMatch(entry, /UNRELEASED/);
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/ArenaLocalBeta.exe'));
+  assert.ok(entry.includes('ArenaLocalBeta.exe'));
+  assert.ok(entry.includes('beside the main Arena Local executable'));
+  assert.ok(entry.includes('check both the install folder and the existing resources folder'));
+  assert.ok(entry.includes('show useful diagnostics if neither copy exists'));
 });
 
 test('v0.1.23 changelog entry retains the phased native beta release notes', () => {

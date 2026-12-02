@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102a66">
-  <meta name="description" content="Arena Local v0.1.23 introduces a phased Windows x64 native C++ beta and three new color themes.">
+  <meta name="description" content="Arena Local v0.1.24 makes the Windows x64 C++ beta visible beside the main app and adds a standalone download.">
   <meta property="og:title" content="Updates — Arena Local">
-  <meta property="og:description" content="See what's new in Arena Local v0.1.23: a limited native C++ beta for Windows x64 and three new themes.">
+  <meta property="og:description" content="See what's new in Arena Local v0.1.24: improved C++ beta packaging and a standalone Windows x64 beta download.">
   <title>Updates // Arena Local</title>
   <link rel="canonical" href="https://lumifaye.github.io/ArenaAgent2local/changelog.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -28,8 +28,17 @@
       <main id="main" class="subpage-main">
         <p class="breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span> Updates</p>
         <section class="page-hero page-hero-compact" aria-labelledby="page-title">
-          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">A native beta.<br><span>Three new themes.</span></h1><p>Version 0.1.23 starts a phased Windows x64 C++ port while keeping Electron as the full-featured fallback.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.23/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.23 Windows installer">Download v0.1.23 <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.23" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
-          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.23</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Find the native beta.<br><span>Now packaged separately.</span></h1><p>Version 0.1.24 puts the C++ beta beside Arena Local and provides a direct Windows x64 download.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.24 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.24" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
+          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.24</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.24 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.24</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Install ArenaLocalBeta.exe beside the main Arena Local executable so the C++ beta is easy to find.</li><li>Make the Electron launcher check both the install folder and the existing resources folder; keep Settings open and show useful diagnostics if neither copy exists.</li></ul></div>
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Attach ArenaLocalBeta.exe and its SHA-256 sidecar as separate GitHub Release downloads.</li><li>Keep the Settings handoff as the recommended route so the Electron fallback and theme synchronization remain available.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.24 Windows installer">Download v0.1.24 installer <span aria-hidden="true">↓</span></a>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/ArenaLocalBeta.exe" aria-label="Download Arena Local C++ beta executable">Download standalone C++ beta <span aria-hidden="true">↓</span></a>
+          </div></article>
         </section>
 
         <section class="page-section" aria-label="Version 0.1.23 release notes">
