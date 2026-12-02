@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  APPEARANCE_THEMES,
   DEFAULT_APPEARANCE_PREFERENCES,
   DEFAULT_ARENA_PERSONALIZATION,
   formatArenaPersonalizationPrompt,
@@ -51,8 +52,12 @@ test('Arena setup prompt includes profile context and global instructions but no
   assert.doesNotMatch(prompt, /githubToken|ghp_[A-Za-z0-9]+/i);
 });
 
-test('appearance preferences have local defaults and accept only supported values', () => {
+test('appearance preferences have local defaults and accept the supported theme palette', () => {
   assert.deepEqual(normalizeAppearancePreferences(), DEFAULT_APPEARANCE_PREFERENCES);
+  assert.deepEqual(APPEARANCE_THEMES, ['arena', 'violet', 'forest', 'amber', 'high-contrast']);
+  for (const theme of APPEARANCE_THEMES) {
+    assert.equal(normalizeAppearancePreferences({ theme }).theme, theme);
+  }
   assert.deepEqual(normalizeAppearancePreferences({ theme: 'high-contrast', compactLayout: true, reduceMotion: true }), {
     theme: 'high-contrast',
     compactLayout: true,

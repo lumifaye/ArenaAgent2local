@@ -76,6 +76,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.23': 'NOV 25, 2026 UTC',
     '0.1.22': 'NOV 25, 2026 UTC',
     '0.1.21': 'DEC 01, 2026 UTC',
     '0.1.20': 'DEC 01, 2026 UTC',
@@ -122,10 +123,27 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.22 changelog entry documents dependency security fixes', () => {
-  assert.equal(packageJson.version, '0.1.22');
+test('current v0.1.23 release documents the phased native beta and keeps package versions aligned', () => {
+  assert.equal(packageJson.version, '0.1.23');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
+  assert.ok(desktopUi.includes('id="appVersion">v0.1.23</span>'));
+  assert.ok(releaseWorkflow.includes('npm run build:cpp:win'));
+  assert.equal(packageJson.build.win.extraResources[0].from, 'native/windows/ArenaLocalBeta.exe');
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.23 release notes">');
+  assert.notEqual(start, -1);
+  const end = changelogPage.indexOf('</section>', start);
+  const entry = changelogPage.slice(start, end);
+  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
+  assert.doesNotMatch(entry, /UNRELEASED/);
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.23/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('phased native C++ beta for Windows x64'));
+  assert.ok(entry.includes('read-only UTF-8 text previews capped at 256 KiB'));
+  assert.ok(entry.includes('Violet night, Forest dusk, and Warm amber'));
+  assert.ok(entry.includes('folder selection inside the beta never changes Electron'));
+});
+
+test('v0.1.22 changelog entry retains dependency security fixes', () => {
   const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.22 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { promises as fs } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { createRemoteApi } from '../src/remote-api.mjs';
 import { executeGitCommit, executeGitPush, executeLocalReadTool, getGitRepositoryConfig, initializeGitRepository, prepareGitCommitPreview, prepareGitPushPreview, saveGitRepositoryConfig, saveRepositoryInstructions, stageGitFiles, unstageGitFiles } from '../src/local-tools.mjs';
 import { listGithubRepositories, normalizeGithubToken, verifyGithubToken } from '../src/github-api.mjs';
@@ -23,6 +24,7 @@ const FULL_NO_ASK_CHALLENGE_TTL_MS = 3 * 60_000;
 const FULL_NO_ASK_WAIT_NS = BigInt(FULL_NO_ASK_WAIT_MS) * 1_000_000n;
 const FULL_NO_ASK_CHALLENGE_TTL_NS = BigInt(FULL_NO_ASK_CHALLENGE_TTL_MS) * 1_000_000n;
 let mainWindow = null;
+let cppBetaProcess = null;
 let arenaChatContentsView = null;
 let api = null;
 let robloxMcp = null;
@@ -185,6 +187,7 @@ function snapshot() {
   const localWorkspaceRoot = workspaceRoot || null;
   return {
     appVersion: app.getVersion(),
+    cppBetaSupported: process.platform === 'win32' && process.arch === 'x64',
     workspaceRoot: fullComputerAccess ? null : localWorkspaceRoot,
     workspaceName: fullComputerAccess ? 'No remote workspace' : (path.basename(localWorkspaceRoot || '') || 'Workspace'),
     localWorkspaceRoot,
@@ -563,10 +566,81 @@ function requireLocalWorkspace(action) {
   return workspaceRoot;
 }
 
+function cppBetaExecutablePath() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'native', 'windows', 'ArenaLocalBeta.exe')
+    : path.join(HERE, '..', 'native', 'windows', 'ArenaLocalBeta.exe');
+}
+
+async function restoreElectronAfterCppBeta(child) {
+  if (cppBetaProcess !== child) return;
+  cppBetaProcess = null;
+  const themeFile = path.join(app.getPath('userData'), 'cpp-beta-theme.txt');
+  let nextAppearance = appearancePreferences;
+  try {
+    const theme = (await fs.readFile(themeFile, 'utf8')).trim();
+    nextAppearance = normalizeAppearancePreferences({ ...appearancePreferences, theme });
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn(`[arena-local] Could not sync C++ beta appearance: ${error.message}`);
+  }
+
+  if (nextAppearance.theme !== appearancePreferences.theme) {
+    const previous = appearancePreferences;
+    appearancePreferences = nextAppearance;
+    try {
+      await savePreferences();
+    } catch (error) {
+      appearancePreferences = previous;
+      console.warn(`[arena-local] Could not save C++ beta appearance: ${error.message}`);
+    }
+  }
+
+  await fs.rm(themeFile, { force: true }).catch(() => {});
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.show();
+    mainWindow.focus();
+    publishState();
+  }
+}
+
+async function launchCppBetaWindow() {
+  if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('The native C++ beta is currently available on Windows x64 only.');
+  if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The Electron window is not available to return to.');
+  if (cppBetaProcess && !cppBetaProcess.killed) return { started: true, alreadyRunning: true };
+  if (tunnelListener || tunnelStartPromise || tunnelStopPromise) throw new Error('Stop the remote connection before opening the limited C++ beta.');
+  assertNoActiveRemoteTasks('opening the limited C++ beta');
+
+  const executable = cppBetaExecutablePath();
+  try { await fs.access(executable); }
+  catch { throw new Error('The native C++ beta is not installed in this build. Rebuild the Windows app with the C++ beta target enabled.'); }
+
+  const themeFile = path.join(app.getPath('userData'), 'cpp-beta-theme.txt');
+  await fs.rm(themeFile, { force: true });
+  const child = spawn(executable, [
+    '--workspace', workspaceRoot || lastWorkspaceRoot || '',
+    '--theme', appearancePreferences.theme,
+    '--theme-file', themeFile,
+    '--version', app.getVersion(),
+  ], { windowsHide: true, stdio: 'ignore' });
+  cppBetaProcess = child;
+  child.once('error', (error) => {
+    console.error(`[arena-local] Could not start native C++ beta: ${error.message}`);
+    void restoreElectronAfterCppBeta(child);
+    dialog.showErrorBox('Arena Local C++ beta could not start', error.message);
+  });
+  child.once('exit', () => { void restoreElectronAfterCppBeta(child); });
+  mainWindow.hide();
+  return { started: true, alreadyRunning: false };
+}
+
 function registerIpcHandlers() {
   ipcMain.handle('arena:get-state', (event) => {
     assertTrustedUiEvent(event);
     return snapshot();
+  });
+  ipcMain.handle('arena:launch-cpp-beta', async (event) => {
+    assertTrustedUiEvent(event);
+    return launchCppBetaWindow();
   });
   ipcMain.handle('arena:save-settings', async (event, input) => {
     assertTrustedUiEvent(event);
@@ -1397,6 +1471,8 @@ async function initialize() {
 }
 
 async function cleanup() {
+  cppBetaProcess?.kill();
+  cppBetaProcess = null;
   await stopTunnel('The Arena Local app is closing.');
   api?.cancelPendingRobloxTasks('The Arena Local app is closing.');
   await robloxMcp?.disconnect();

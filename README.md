@@ -37,6 +37,19 @@ In Arena Local:
 10. **Repository-specific agent notes:** configure `ARENA.md` in the Git panel. It is created at the selected repository root, is limited to 24 KB, and is ordinary local project documentation. In normal workspace mode, Arena's copied prompt asks the agent to read it for repository work; in full-computer mode the separate local Git/preview path is not exposed to remote file tools, so provide an explicit absolute path if the agent needs to read it. The file cannot override the user's request or safety rules.
 11. **Optional public web tools:** Web search and scraping are disabled by default. Choose **Enable web tools** in Settings and accept the native warning to expose `web_search` and `web_scrape`; the choice is saved locally. Search queries are sent to DuckDuckGo; scraping fetches public HTTPS pages without cookies or saved credentials and returns bounded page text to Arena. The tools allow at most three active requests and 30 combined requests per minute. Only public Internet hosts are fetched; local/private addresses, non-HTTPS URLs, oversized responses, excessive redirects, and requests taking over 12 seconds are blocked. The local toggle blocks remote web actions and cancels active fetches. Treat returned web content as untrusted data.
 
+### Phased native C++ beta (Windows x64)
+
+On Windows x64, open **Settings → Native C++ beta → Open C++ beta** to switch to the first native slice. Stop the remote connection and finish active requests first; Settings blocks the launch while either is active. Electron remains running as the fallback; close the native window or choose **Return to Electron** to switch back. This beta is intentionally not feature parity: it includes an overview, immediate-folder listing, read-only UTF-8 text previews (up to 256 KiB), and the five local themes. It does not connect to Arena or port the tunnel, remote approvals, Git/GitHub, web tools, or Roblox Studio MCP. Common credential files, protected build/cache folders, and Windows reparse points are skipped. Theme choices sync back to Electron on close; the beta's temporary folder selection does not change Electron's remote workspace or permissions.
+
+The Windows release workflow compiles and packages the x64 C++ executable automatically. To build locally, install the Visual Studio **Desktop development with C++** workload, open an x64 Developer PowerShell, and run:
+
+```powershell
+npm ci
+npm run dist:win
+```
+
+`npm run build:cpp:win` compiles only the beta executable. The generated `native/windows/ArenaLocalBeta.exe` is ignored by Git; `dist:win` and the Windows release workflow build it before packaging.
+
 The app binds its task server to `127.0.0.1` on an ephemeral port. The public ngrok link forwards to that task API only; the Electron desktop UI is loaded locally and is not served through the tunnel. **Pause control** blocks all remote endpoints except health checks while keeping the same URL and pairing key; it cancels requests being prepared or awaiting approval, but cannot undo or interrupt an action already running. Resume from the desktop to continue with the same link. Pause is not revocation: stop the link or rotate the pairing key to revoke Arena's access. Closing the app also closes the tunnel and invalidates its ephemeral key. Stopping or rotating cancels requests still awaiting approval, but does not undo or interrupt an action already approved and running.
 
 **EXTREMELY DANGEROUS full-computer access:** remote file actions have no selected workspace and require explicit absolute paths; `run_command` also requires an explicit absolute `cwd`. They can reach files anywhere your signed-in OS account can access, including hidden folders and credentials. Reads do not get per-file approval, and requested content is returned to Arena.ai. Ask mode still requires local approval for file writes, Git commits, and mutating Studio tools; Read only blocks them. Choose a separate local folder for desktop preview and Git; this local selection never becomes the remote file scope. Full-computer access does not widen Studio access. It can be combined with No-Ask only through the separate local safety sequence below. This mode does not grant admin/root access or provide OS sandboxing.
@@ -47,13 +60,13 @@ To build a platform installer for the current OS:
 npm run dist
 ```
 
-Build output is written to the ignored `release/` folder.
+For a Windows x64 installer, use `npm run dist:win` instead; it first builds the native C++ beta. Build output is written to the ignored `release/` folder.
 
 ## Website and Windows releases
 
 The retro-styled multi-page site lives in `site/` and is published to [GitHub Pages](https://lumifaye.github.io/ArenaAgent2local/) by `.github/workflows/pages.yml` when site changes reach `main` or the active `arena/8393bb53-arenaagent2local` branch. It includes feature, getting-started, safety/privacy, FAQ, download, and changelog pages, plus a custom 404 page and sitemap. The download page resolves the Windows installer and SHA-256 sidecar from the latest GitHub Release. The public [`agents.md`](https://lumifaye.github.io/ArenaAgent2local/agents.md) guide covers the bridge, privacy, and safe usage; the copied Arena setup prompt tells Bash to fetch it before making bridge requests.
 
-`.github/workflows/windows-release.yml` builds a Windows x64 NSIS installer and runs the test suite on pushes to the active branch, uploading the installer as a 14-day Actions artifact. Publishing a GitHub Release with a `v*` tag triggers the same workflow to build the installer and attach it to that release. The tag must exactly match the version in `package.json` (currently `0.1.22`, tagged as `v0.1.22`). The workflow uses the repository's `GITHUB_TOKEN`; no release secret is needed. Published releases include `Arena-Local-Setup.exe` and a SHA-256 checksum sidecar. The installer is not code-signed, so Windows may show an unrecognized-publisher SmartScreen notice. GitHub Pages should use **Settings → Pages → Build and deployment → GitHub Actions**.
+`.github/workflows/windows-release.yml` builds a Windows x64 NSIS installer and runs the test suite on pushes to the active branch, uploading the installer as a 14-day Actions artifact. Publishing a GitHub Release with a `v*` tag triggers the same workflow to build the installer and attach it to that release. The tag must exactly match the version in `package.json` (currently `0.1.23`, tagged as `v0.1.23`). The workflow uses the repository's `GITHUB_TOKEN`; no release secret is needed. Published releases include `Arena-Local-Setup.exe` and a SHA-256 checksum sidecar. The installer is not code-signed, so Windows may show an unrecognized-publisher SmartScreen notice. GitHub Pages should use **Settings → Pages → Build and deployment → GitHub Actions**.
 
 ## Arena Bash bridge API
 

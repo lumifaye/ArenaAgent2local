@@ -1,6 +1,6 @@
 {
   "name": "arena-local-desktop",
-  "version": "0.1.22",
+  "version": "0.1.23",
   "private": true,
   "description": "A permissioned desktop bridge for Arena Bash requests, scoped files, optional public web search and scraping, a local Git and GitHub workbench, and Roblox Studio MCP.",
   "type": "module",
@@ -11,7 +11,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "dist": "electron-builder"
+    "build:cpp:win": "powershell -NoProfile -ExecutionPolicy Bypass -File native/windows/build.ps1",
+    "dist": "electron-builder",
+    "dist:win": "npm run build:cpp:win && electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
@@ -57,7 +59,13 @@
     ],
     "win": {
       "target": "nsis",
-      "artifactName": "Arena-Local-Setup.${ext}"
+      "artifactName": "Arena-Local-Setup.${ext}",
+      "extraResources": [
+        {
+          "from": "native/windows/ArenaLocalBeta.exe",
+          "to": "native/windows/ArenaLocalBeta.exe"
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,

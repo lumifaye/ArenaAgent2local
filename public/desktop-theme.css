@@ -1114,3 +1114,255 @@ body::before {
   .settings-actions { align-items: flex-start; padding-inline: 12px; }
   .settings-toggle-row { align-items: flex-start; flex-wrap: wrap; }
 }
+
+
+/* Additional persisted palettes. They retain the same layout and contrast hierarchy. */
+:root[data-appearance="violet"] {
+  color-scheme: dark;
+  --bg: #0f0a1b;
+  --sidebar: #18102b;
+  --panel: #1f1533;
+  --panel-raised: #2d1e47;
+  --line: rgba(198, 154, 255, .22);
+  --line-strong: rgba(220, 194, 255, .38);
+  --text: #f7f0ff;
+  --muted: #d0bee7;
+  --dim: #a58dbf;
+  --electric: #c293ff;
+  --cyan: #eddbff;
+  --pink: #ff8bd7;
+  --mint: var(--cyan);
+  --mint-strong: var(--electric);
+  --theme-accent-text: #21102f;
+  --theme-body-gradient: radial-gradient(ellipse at 14% 7%, rgba(164, 98, 245, .2), transparent 29rem), linear-gradient(180deg, #171027, #0e0918 58%, #090710);
+  --theme-sidebar-gradient: linear-gradient(180deg, #1d1234, #171027 56%, #100b1b);
+  --theme-panel-gradient: linear-gradient(145deg, rgba(47, 31, 72, .94), rgba(25, 17, 41, .98));
+  --theme-hero-gradient: radial-gradient(ellipse at 78% 50%, rgba(173, 110, 255, .2), transparent 42%), linear-gradient(118deg, rgba(42, 26, 66, .94), rgba(20, 14, 33, .98) 70%);
+}
+:root[data-appearance="forest"] {
+  color-scheme: dark;
+  --bg: #07140e;
+  --sidebar: #0b2116;
+  --panel: #102c1c;
+  --panel-raised: #173a25;
+  --line: rgba(103, 219, 150, .2);
+  --line-strong: rgba(155, 241, 187, .34);
+  --text: #ebf9ef;
+  --muted: #bad8c3;
+  --dim: #88ac94;
+  --electric: #65d995;
+  --cyan: #b1f2c7;
+  --pink: #f0a0c7;
+  --mint: var(--cyan);
+  --mint-strong: var(--electric);
+  --theme-accent-text: #082116;
+  --theme-body-gradient: radial-gradient(ellipse at 14% 7%, rgba(57, 155, 91, .18), transparent 29rem), linear-gradient(180deg, #0b2116, #07150e 58%, #040b07);
+  --theme-sidebar-gradient: linear-gradient(180deg, #0f2a1b, #0b2116 56%, #07150e);
+  --theme-panel-gradient: linear-gradient(145deg, rgba(24, 61, 39, .94), rgba(12, 34, 22, .98));
+  --theme-hero-gradient: radial-gradient(ellipse at 78% 50%, rgba(66, 185, 111, .2), transparent 42%), linear-gradient(118deg, rgba(19, 53, 33, .94), rgba(9, 27, 17, .98) 70%);
+}
+:root[data-appearance="amber"] {
+  color-scheme: dark;
+  --bg: #171006;
+  --sidebar: #25180b;
+  --panel: #31200e;
+  --panel-raised: #432c13;
+  --line: rgba(246, 187, 91, .2);
+  --line-strong: rgba(255, 216, 149, .34);
+  --text: #fff4e1;
+  --muted: #e1c9a4;
+  --dim: #b49b75;
+  --electric: #f2b85d;
+  --cyan: #ffe0a7;
+  --pink: #ff9a87;
+  --mint: var(--cyan);
+  --mint-strong: var(--electric);
+  --theme-accent-text: #2c1a05;
+  --theme-body-gradient: radial-gradient(ellipse at 14% 7%, rgba(220, 133, 50, .18), transparent 29rem), linear-gradient(180deg, #24170a, #171006 58%, #0d0904);
+  --theme-sidebar-gradient: linear-gradient(180deg, #2d1d0c, #24170a 56%, #171006);
+  --theme-panel-gradient: linear-gradient(145deg, rgba(68, 45, 20, .94), rgba(35, 23, 10, .98));
+  --theme-hero-gradient: radial-gradient(ellipse at 78% 50%, rgba(229, 153, 59, .2), transparent 42%), linear-gradient(118deg, rgba(64, 42, 18, .94), rgba(31, 21, 10, .98) 70%);
+}
+
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) body {
+  background: var(--theme-body-gradient);
+  color: var(--text);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .sidebar {
+  border-right-color: var(--line-strong);
+  background: var(--theme-sidebar-gradient);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .topbar {
+  border-bottom-color: var(--line);
+  background: color-mix(in srgb, var(--sidebar) 86%, transparent);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .panel,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-section,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .device-card,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .sidebar-security {
+  border-color: var(--line);
+  background: var(--theme-panel-gradient);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .hero-panel {
+  border-color: var(--line-strong);
+  background: var(--theme-hero-gradient);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .nav-item.active {
+  border-color: var(--line-strong);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--electric) 24%, transparent), color-mix(in srgb, var(--electric) 8%, transparent));
+  box-shadow: inset 2px 0 var(--electric);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .brand-mark span,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .core-mark i {
+  background: var(--electric);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--electric) 48%, transparent);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .brand-copy strong span,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .nav-icon,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-launcher-icon,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .trust-lock,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .hero-kicker span {
+  color: var(--electric);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .device-orb,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .nav-dot.live,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .token-indicator.saved {
+  background: var(--electric);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--electric) 58%, transparent);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .primary-button {
+  border-color: var(--electric);
+  color: var(--theme-accent-text);
+  background: var(--electric);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-check-row input {
+  accent-color: var(--electric);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) button:focus-visible,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) input:focus-visible,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) select:focus-visible,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) a:focus-visible {
+  outline-color: var(--cyan);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-cpp-beta {
+  grid-column: 1 / -1;
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-dialog select,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-textarea,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .token-entry input {
+  border-color: var(--line-strong);
+  color: var(--text);
+  background: var(--panel);
+}
+
+:root[data-appearance="high-contrast"] .settings-cpp-beta { grid-column: 1 / -1; }
+:root[data-appearance="arena"] .settings-cpp-beta { grid-column: 1 / -1; }
+
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-dialog {
+  border-color: var(--line-strong);
+  color: var(--text);
+  background: var(--bg);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-section h3,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-check-row strong,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-toggle-row strong {
+  color: var(--text);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-intro,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-section p,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-field,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) #cppBetaStatus {
+  color: var(--muted);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-field small,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-check-row small,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-toggle-row small,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) #settingsSaveStatus {
+  color: var(--dim);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-toggle-row {
+  border-top-color: var(--line);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-launcher {
+  border-color: var(--line);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--sidebar) 72%, transparent);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .settings-launcher:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+  background: color-mix(in srgb, var(--electric) 16%, var(--sidebar));
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .chat-safety {
+  border-left-color: var(--electric);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--electric) 9%, var(--panel));
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .chat-placeholder-card,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .chat-placeholder {
+  border-color: var(--line);
+}
+:root[data-appearance="high-contrast"] #cppBetaStatus { color: #fff; font-weight: 700; }
+
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .desktop-shell {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 48%, transparent), color-mix(in srgb, var(--bg) 78%, transparent));
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .content-grid {
+  background: radial-gradient(ellipse at 28% 4%, color-mix(in srgb, var(--electric) 11%, transparent), transparent 48%);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .brand-copy strong,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .device-name,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .sidebar-footer strong,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .topbar-title h1 {
+  color: var(--text);
+  text-shadow: none;
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .brand-copy small,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .device-card-top,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .device-path,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .nav-label,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .nav-item,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .sidebar-footer small {
+  color: var(--muted);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .device-badge {
+  border-color: var(--line-strong);
+  color: var(--cyan);
+  background: color-mix(in srgb, var(--electric) 12%, var(--sidebar));
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .nav-item:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+  background: color-mix(in srgb, var(--electric) 11%, var(--sidebar));
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .sidebar-footer {
+  border-top-color: var(--line);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .mini-avatar,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .security-icon,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .topbar-symbol {
+  border-color: var(--line-strong);
+  color: var(--cyan);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--electric) 28%, var(--panel)), var(--sidebar));
+  box-shadow: inset 0 1px color-mix(in srgb, var(--text) 16%, transparent);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .sidebar-security strong {
+  color: var(--text);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .sidebar-security p {
+  color: var(--muted);
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .secondary-button {
+  border-color: var(--line-strong);
+  color: var(--text);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--electric) 34%, var(--panel-raised)), color-mix(in srgb, var(--electric) 15%, var(--sidebar)));
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .secondary-button:hover:not(:disabled) {
+  border-color: var(--electric);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--electric) 52%, var(--panel-raised)), color-mix(in srgb, var(--electric) 28%, var(--sidebar)));
+}
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .text-button,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .section-eyebrow,
+:root:is([data-appearance="violet"], [data-appearance="forest"], [data-appearance="amber"]) .eyebrow {
+  color: var(--cyan);
+}

@@ -58,6 +58,14 @@ jobs:
           }
           exit $testExitCode
 
+      - name: Set up the x64 MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build native C++ beta
+        run: npm run build:cpp:win
+
       - name: Build Windows x64 installer
         run: npm run dist -- --win nsis --x64 --publish never
 

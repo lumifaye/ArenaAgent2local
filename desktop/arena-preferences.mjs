@@ -18,7 +18,8 @@ export const DEFAULT_APPEARANCE_PREFERENCES = Object.freeze({
   reduceMotion: false,
 });
 
-const APPEARANCE_THEMES = new Set(['arena', 'high-contrast']);
+export const APPEARANCE_THEMES = Object.freeze(['arena', 'violet', 'forest', 'amber', 'high-contrast']);
+const APPEARANCE_THEME_SET = new Set(APPEARANCE_THEMES);
 
 export function normalizeArenaPersonalization(value = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -61,7 +62,7 @@ export function normalizeAppearancePreferences(value = {}) {
   const theme = value.theme ?? DEFAULT_APPEARANCE_PREFERENCES.theme;
   const compactLayout = value.compactLayout ?? DEFAULT_APPEARANCE_PREFERENCES.compactLayout;
   const reduceMotion = value.reduceMotion ?? DEFAULT_APPEARANCE_PREFERENCES.reduceMotion;
-  if (!APPEARANCE_THEMES.has(theme)) throw new Error('Choose a supported appearance theme.');
+  if (!APPEARANCE_THEME_SET.has(theme)) throw new Error('Choose a supported appearance theme.');
   if (typeof compactLayout !== 'boolean') throw new Error('Compact layout preference must be a boolean.');
   if (typeof reduceMotion !== 'boolean') throw new Error('Reduced motion preference must be a boolean.');
   return { theme, compactLayout, reduceMotion };

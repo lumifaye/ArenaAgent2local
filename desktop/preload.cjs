@@ -5,6 +5,7 @@ const send = (channel) => (...args) => ipcRenderer.send(channel, ...args);
 
 contextBridge.exposeInMainWorld('arenaLocal', {
   getState: invoke('arena:get-state'),
+  launchCppBeta: invoke('arena:launch-cpp-beta'),
   saveSettings: invoke('arena:save-settings'),
   listFiles: invoke('arena:list-files'),
   readFile: invoke('arena:read-file'),

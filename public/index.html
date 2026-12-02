@@ -64,7 +64,7 @@
         <p id="sidebarSecurityCopy">Arena can only request scoped actions. File writes, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
       </div>
       <button class="settings-launcher" id="openSettingsBtn" type="button" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsDialog"><span class="settings-launcher-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
-      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.22</span></div>
+      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.23</span></div>
     </aside>
 
     <button class="chat-focus-peek" id="chatFocusPeekBtn" type="button" aria-label="Open Arena Local quick controls" aria-controls="chatFocusDrawer" aria-expanded="false" title="Open Arena Local quick controls"><span aria-hidden="true">›</span></button>
@@ -391,9 +391,16 @@
 
       <section class="settings-section" aria-labelledby="settingsAppearanceTitle">
         <div><span class="section-eyebrow">DISPLAY</span><h3 id="settingsAppearanceTitle">Appearance</h3></div>
-        <div class="settings-field"><label for="appearanceTheme">Color theme</label><select id="appearanceTheme"><option value="arena">Electric blue</option><option value="high-contrast">High contrast</option></select></div>
+        <div class="settings-field"><label for="appearanceTheme">Color theme</label><select id="appearanceTheme"><option value="arena">Electric blue</option><option value="violet">Violet night</option><option value="forest">Forest dusk</option><option value="amber">Warm amber</option><option value="high-contrast">High contrast</option></select></div>
         <label class="settings-check-row" for="compactLayoutToggle"><input id="compactLayoutToggle" type="checkbox"><span><strong>Compact layout</strong><small>Reduce spacing in the control center.</small></span></label>
         <label class="settings-check-row" for="reduceMotionToggle"><input id="reduceMotionToggle" type="checkbox"><span><strong>Reduce motion</strong><small>Limit animation and use immediate scrolling.</small></span></label>
+      </section>
+
+      <section class="settings-section settings-cpp-beta" aria-labelledby="settingsCppBetaTitle">
+        <div><span class="section-eyebrow">EARLY ACCESS / WINDOWS X64</span><h3 id="settingsCppBetaTitle">Native C++ beta</h3></div>
+        <p>The first native beta includes a dashboard, read-only workspace preview, and theme controls. Stop the remote connection and finish active requests before switching; the C++ beta cannot show remote approvals. Remote bridge, Git, web tools, and Roblox Studio remain in Electron for now. Theme changes sync back; folder selections stay local to the beta and cannot change Electron’s Arena access scope.</p>
+        <div class="settings-toggle-row"><div><strong>Experimental native app</strong><small>Windows x64 only. Your Electron settings and workspace remain available as a fallback.</small></div><button class="secondary-button" id="launchCppBetaBtn" type="button" disabled>Open C++ beta</button></div>
+        <div id="cppBetaStatus" role="status" aria-live="polite"></div>
       </section>
 
       <section class="settings-section settings-integrations" aria-labelledby="settingsIntegrationsTitle">

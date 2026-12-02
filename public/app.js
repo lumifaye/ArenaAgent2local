@@ -29,6 +29,7 @@ let settingsDirty = false;
 let settingsSaving = false;
 
 const $ = (selector) => document.querySelector(selector);
+const APPEARANCE_THEMES = new Set(['arena', 'violet', 'forest', 'amber', 'high-contrast']);
 const els = {
   workspaceName: $('#workspaceName'),
   workspacePath: $('#workspacePath'),
@@ -73,6 +74,8 @@ const els = {
   appearanceTheme: $('#appearanceTheme'),
   compactLayoutToggle: $('#compactLayoutToggle'),
   reduceMotionToggle: $('#reduceMotionToggle'),
+  launchCppBetaBtn: $('#launchCppBetaBtn'),
+  cppBetaStatus: $('#cppBetaStatus'),
   saveSettingsBtn: $('#saveSettingsBtn'),
   settingsSaveStatus: $('#settingsSaveStatus'),
   tunnelUrl: $('#tunnelUrl'),
@@ -523,12 +526,23 @@ async function resetArenaChatSession() {
 }
 
 function applyAppearancePreferences(preferences = {}) {
-  document.documentElement.dataset.appearance = preferences.theme === 'high-contrast' ? 'high-contrast' : 'arena';
+  document.documentElement.dataset.appearance = APPEARANCE_THEMES.has(preferences.theme) ? preferences.theme : 'arena';
   document.documentElement.classList.toggle('compact-layout', preferences.compactLayout === true);
   document.documentElement.classList.toggle('reduce-motion', preferences.reduceMotion === true);
 }
 
 function syncSettingsForm(state) {
+  const supported = state?.cppBetaSupported === true;
+  const remoteConnected = Boolean(state?.tunnelActive || state?.tunnelStarting || state?.tunnelStopping);
+  const activeRequests = (state?.tasks || []).some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
+  els.launchCppBetaBtn.disabled = !supported || remoteConnected || activeRequests;
+  els.cppBetaStatus.textContent = !supported
+    ? 'The native C++ beta is currently available on Windows x64 only.'
+    : remoteConnected
+      ? 'Stop the remote connection before opening this limited beta.'
+      : activeRequests
+        ? 'Wait for active Arena requests to finish before opening the limited beta.'
+        : 'Windows x64 beta; the full Electron app stays available as your fallback.';
   if (settingsDirty) return;
   const profile = state?.arenaPersonalization || {};
   const appearance = state?.appearancePreferences || {};
@@ -537,7 +551,7 @@ function syncSettingsForm(state) {
   els.arenaProfileAboutMe.value = profile.aboutMe || '';
   els.arenaGlobalInstructions.value = profile.instructions || '';
   els.autoLoadArenaChatToggle.checked = state?.arenaChatAutoLoad !== false;
-  els.appearanceTheme.value = appearance.theme === 'high-contrast' ? 'high-contrast' : 'arena';
+  els.appearanceTheme.value = APPEARANCE_THEMES.has(appearance.theme) ? appearance.theme : 'arena';
   els.compactLayoutToggle.checked = appearance.compactLayout === true;
   els.reduceMotionToggle.checked = appearance.reduceMotion === true;
   els.settingsSaveStatus.textContent = 'Profile, chat, and appearance save when you press Save. Integration and token controls save separately.';
@@ -2240,9 +2254,23 @@ async function chooseWorkspace() {
   }
 }
 
+async function launchCppBeta() {
+  els.launchCppBetaBtn.disabled = true;
+  els.cppBetaStatus.textContent = 'Starting the native C++ beta…';
+  els.settingsDialog.close();
+  try {
+    await window.arenaLocal.launchCppBeta();
+  } catch (error) {
+    syncSettingsForm(appState);
+    els.cppBetaStatus.textContent = error.message || 'The C++ beta could not be started.';
+    showToast(els.cppBetaStatus.textContent, true);
+  }
+}
+
 els.openSettingsBtn.addEventListener('click', openSettings);
 els.closeSettingsBtn.addEventListener('click', () => els.settingsDialog.close());
 els.saveSettingsBtn.addEventListener('click', saveArenaSettings);
+els.launchCppBetaBtn.addEventListener('click', launchCppBeta);
 for (const field of [els.arenaProfileName, els.arenaProfilePronouns, els.arenaProfileAboutMe, els.arenaGlobalInstructions]) {
   field.addEventListener('input', markSettingsDirty);
 }
