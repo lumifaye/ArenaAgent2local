@@ -6,7 +6,11 @@ import {
   CHANGE_TOOLS,
   executeMutationTool,
   executeReadTool,
+  MAX_UPLOAD_FILE_BYTES,
+  prepareWorkspaceEdit,
+  previewWorkspaceUpload,
   previewWorkspaceWrite,
+  writeWorkspaceUpload,
 } from './workspace.mjs';
 import { isRobloxReadOnlyTool } from './roblox-mcp-client.mjs';
 import { searchWeb, scrapeWeb, validatePublicHttpsUrl } from './web-tools.mjs';
@@ -19,6 +23,7 @@ import {
 } from './local-tools.mjs';
 
 const MAX_BODY_BYTES = 300_000;
+const MAX_UPLOAD_BODY_BYTES = Math.ceil(MAX_UPLOAD_FILE_BYTES / 3) * 4 + 128_000;
 const MAX_ACTIVE_TASKS = 20;
 const MAX_RETAINED_TASKS = 120;
 const TASK_TTL_MS = 30 * 60 * 1_000;
@@ -31,7 +36,7 @@ const MAX_ROBLOX_STUDIO_ID_LENGTH = 512;
 const ROBLOX_STUDIO_DISCOVERY_TOOL = 'list_roblox_studios';
 const CONTROL_PAUSED_MESSAGE = 'Remote control is paused on this computer. The link and pairing key are unchanged; only health checks are available until the user resumes control locally.';
 const ACTIONS = new Set([
-  'list_files', 'read_file', 'search_text', 'write_file', 'run_command', 'roblox_tool',
+  'list_files', 'read_file', 'search_text', 'write_file', 'edit_file', 'upload_file', 'run_command', 'roblox_tool',
   'git_status', 'git_diff', 'git_log', 'git_commit', 'list_processes', 'web_search', 'web_scrape',
 ]);
 const GIT_ACTIONS = new Set(['git_status', 'git_diff', 'git_log', 'git_commit']);
@@ -59,19 +64,19 @@ function sendJson(res, status, payload, additionalHeaders = {}) {
   res.end(body);
 }
 
-async function readJson(req) {
+async function readJson(req, maximumBytes = MAX_BODY_BYTES) {
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req) {
     bytes += chunk.length;
-    if (bytes > MAX_BODY_BYTES) throw new HttpError(413, 'Request body is too large.');
+    if (bytes > maximumBytes) throw new HttpError(413, 'Request body is too large.');
     chunks.push(chunk);
   }
   let value;
   try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
   catch { throw new HttpError(400, 'Request body must be valid JSON.'); }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, 'Request body must be a JSON object.');
-  return value;
+  return { value, bytes };
 }
 
 function constantTimeEqual(received, expected) {
@@ -96,7 +101,10 @@ function boundedString(value, name, maxLength, { optional = false } = {}) {
   return value;
 }
 
-function validateTaskBody(body) {
+function validateTaskBody(body, bodyBytes = MAX_BODY_BYTES) {
+  if (bodyBytes > MAX_BODY_BYTES && body.action !== 'upload_file') {
+    throw new HttpError(413, 'Only upload_file requests may exceed the standard 300 KB request-body limit.');
+  }
   const extra = Object.keys(body).filter((key) => !['requestId', 'action', 'args'].includes(key));
   if (extra.length) throw new HttpError(400, `Unknown request field: ${extra[0]}`);
   const requestId = boundedString(body.requestId, 'requestId', 100);
@@ -131,9 +139,45 @@ function validateTaskBody(body) {
       if (args.content === null) throw new HttpError(400, 'content must be a string.');
       if (Buffer.byteLength(args.content, 'utf8') > 256 * 1024) throw new HttpError(413, 'File content is limited to 256 KB.');
       break;
+    case 'edit_file': {
+      allowedKeys = ['path', 'edits'];
+      if (!Array.isArray(input.edits) || input.edits.length < 1 || input.edits.length > 100) {
+        throw new HttpError(400, 'edits must contain between 1 and 100 exact-text operations.');
+      }
+      const edits = input.edits.map((edit, index) => {
+        if (!edit || typeof edit !== 'object' || Array.isArray(edit)) throw new HttpError(400, `edits[${index}] must be an object.`);
+        const unknown = Object.keys(edit).find((key) => !['find', 'replace', 'replaceAll'].includes(key));
+        if (unknown) throw new HttpError(400, `Unknown field in edits[${index}]: ${unknown}`);
+        const find = boundedString(edit.find, `edits[${index}].find`, 256 * 1024);
+        if (typeof edit.replace !== 'string' || Buffer.byteLength(edit.replace, 'utf8') > 256 * 1024) {
+          throw new HttpError(400, `edits[${index}].replace must be text of 256 KB or fewer.`);
+        }
+        if (edit.replaceAll !== undefined && typeof edit.replaceAll !== 'boolean') {
+          throw new HttpError(400, `edits[${index}].replaceAll must be a boolean.`);
+        }
+        return { find, replace: edit.replace, replaceAll: edit.replaceAll === true };
+      });
+      args = { path: boundedString(input.path, 'path', 1_000), edits };
+      break;
+    }
+    case 'upload_file': {
+      allowedKeys = ['path', 'contentBase64'];
+      const contentBase64 = input.contentBase64;
+      const maxBase64Chars = Math.ceil(MAX_UPLOAD_FILE_BYTES / 3) * 4;
+      if (typeof contentBase64 !== 'string' || contentBase64.length > maxBase64Chars) {
+        throw new HttpError(413, 'contentBase64 must encode a file of 8 MB or less.');
+      }
+      const content = Buffer.from(contentBase64, 'base64');
+      if (content.byteLength > MAX_UPLOAD_FILE_BYTES || content.toString('base64') !== contentBase64) {
+        throw new HttpError(400, 'contentBase64 must be canonical standard Base64 encoding for a file of 8 MB or less.');
+      }
+      args = { path: boundedString(input.path, 'path', 1_000), contentBase64 };
+      break;
+    }
     case 'run_command':
       allowedKeys = ['command', 'cwd'];
-      args = { command: boundedString(input.command, 'command', 2_000) };
+      if (typeof input.command !== 'string' || !input.command.trim()) throw new HttpError(400, 'command must be a non-empty string.');
+      args = { command: input.command };
       if (input.cwd !== undefined) args.cwd = boundedString(input.cwd, 'cwd', 1_000);
       if (args.command.includes('\0')) throw new HttpError(400, 'command cannot contain null characters.');
       break;
@@ -199,7 +243,14 @@ function validateTaskBody(body) {
 }
 
 function safeDesktopTask(task) {
-  const args = task.action === 'write_file' ? { path: task.args.path } : task.args;
+  let args = task.args;
+  if (task.action === 'write_file') args = { path: task.args.path };
+  else if (task.action === 'edit_file') args = { path: task.args.path, editCount: task.args.edits.length };
+  else if (task.action === 'upload_file') args = {
+    path: task.args.path,
+    bytes: task.uploadContent?.byteLength ?? 0,
+    sha256: task.uploadSha256 || null,
+  };
   return {
     taskId: task.taskId,
     requestId: task.requestId,
@@ -227,6 +278,8 @@ function summarizeResult(action, result) {
   if (action === 'read_file') return `Read ${result.bytes ?? 0} bytes from ${result.path}.`;
   if (action === 'search_text') return `${result.matches?.length ?? 0} matches across ${result.filesScanned ?? 0} files.`;
   if (action === 'write_file') return `Wrote ${result.bytes ?? 0} bytes to ${result.path}.`;
+  if (action === 'edit_file') return `Applied exact-text edits to ${result.path}; wrote ${result.bytes ?? 0} bytes.`;
+  if (action === 'upload_file') return `Uploaded ${result.bytes ?? 0} bytes to ${result.path} (SHA-256 ${result.sha256 || 'unavailable'}).`;
   if (action === 'run_command') return `Command exited with ${result.exitCode ?? 'an error'}${result.timedOut ? ' (timed out)' : ''}.`;
   if (action === 'git_status') return `${result.count ?? 0} safe change(s) on ${result.branch || 'the current branch'}${result.omittedProtectedCount ? ` · ${result.omittedProtectedCount} protected path(s) hidden` : ''}.`;
   if (action === 'git_diff') return `${result.fileCount ?? 0} changed file(s) in the staged diff${result.omittedProtectedCount ? ` · ${result.omittedProtectedCount} protected path(s) hidden` : ''}${result.truncated ? ' · output truncated' : ''}.`;
@@ -449,6 +502,18 @@ export function createRemoteApi({
           denyTask(task, 'Web tools were disabled locally before this result could be returned.', 'cancelled');
           return;
         }
+      } else if (task.action === 'edit_file') {
+        result = await executeMutationTool(getWorkspaceRoot(), 'write_file', {
+          path: task.args.path,
+          content: task.editContent,
+        }, {
+          expectedWriteState,
+          fullComputerAccess: task.fullComputerAccess,
+        });
+      } else if (task.action === 'upload_file') {
+        result = await writeWorkspaceUpload(getWorkspaceRoot(), task.args.path, task.uploadContent, expectedWriteState, {
+          fullComputerAccess: task.fullComputerAccess,
+        });
       } else if (GIT_ACTIONS.has(task.action)) {
         if (!getGitIntegrationEnabled()) throw new Error('Local Git integration was disabled before this action could run.');
         const gitRoot = getGitWorkspaceRoot();
@@ -552,13 +617,23 @@ export function createRemoteApi({
     const approvalEpochAtStart = approvalEpoch;
     const expectedWriteState = task.action === 'write_file' && task.preview
       ? { exists: task.preview.exists, before: task.preview.before }
-      : null;
+      : task.action === 'edit_file' && task.preview
+        ? { exists: true, before: task.preview.before }
+        : task.action === 'upload_file' && task.preview
+          ? task.preview.expectedWriteState
+          : null;
     const expectedGitCommitFingerprint = task.action === 'git_commit' ? task.preview?.fingerprint || null : null;
     task.preview = null;
     setStatus(task, 'running', { message: undefined });
     await executeTask(task, expectedWriteState, expectedGitCommitFingerprint);
     if (rememberForSession && task.status === 'completed' && approvalEpoch === approvalEpochAtStart && getPermissionMode() === 'ask') {
-      const trustedState = task.action === 'write_file' ? { exists: true, before: task.args.content } : null;
+      const trustedState = task.action === 'write_file'
+        ? { exists: true, before: task.args.content }
+        : task.action === 'edit_file'
+          ? { exists: true, before: task.editContent }
+          : task.action === 'upload_file'
+            ? { exists: true, bytes: task.uploadContent.byteLength, sha256: task.uploadSha256 }
+            : null;
       approvedActions.set(task.fingerprint, trustedState);
       approvedActionNames.set(task.fingerprint, task.action);
     }
@@ -575,7 +650,7 @@ export function createRemoteApi({
       throw new HttpError(503, 'Public web tools are disabled locally in Arena Local.');
     }
     const remoteWorkspaceRoot = getWorkspaceRoot();
-    if (getFullComputerAccess() && !remoteWorkspaceRoot && ['list_files', 'read_file', 'search_text', 'write_file'].includes(request.action)
+    if (getFullComputerAccess() && !remoteWorkspaceRoot && ['list_files', 'read_file', 'search_text', 'write_file', 'edit_file', 'upload_file'].includes(request.action)
       && !path.isAbsolute(request.args.path || '')) {
       throw new HttpError(400, 'Full-computer mode has no selected workspace; file actions require an explicit absolute path.');
     }
@@ -636,6 +711,8 @@ export function createRemoteApi({
     const activeCount = [...tasks.values()].filter((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status)).length;
     if (activeCount >= MAX_ACTIVE_TASKS) throw new HttpError(429, 'Too many active requests are waiting on this desktop.');
 
+    const uploadContent = request.action === 'upload_file' ? Buffer.from(request.args.contentBase64, 'base64') : null;
+    const uploadSha256 = uploadContent ? crypto.createHash('sha256').update(uploadContent).digest('hex') : null;
     const task = {
       taskId: crypto.randomUUID(),
       requestId: request.requestId,
@@ -654,6 +731,9 @@ export function createRemoteApi({
       error: undefined,
       message: undefined,
       preview: null,
+      editContent: null,
+      uploadContent,
+      uploadSha256,
       abortController: WEB_ACTIONS.has(request.action) ? new AbortController() : null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -664,7 +744,7 @@ export function createRemoteApi({
     changed();
 
     if (task.fullComputerAccess && getPermissionMode() === 'no-ask' && !task.fullComputerNoAskAuthorized) {
-      denyTask(task, 'Full-computer No-Ask mode requires the local 30-second safety unlock.');
+      denyTask(task, 'Full-computer No-Ask mode requires the local safety unlock confirmation.');
       return task;
     }
 
@@ -687,27 +767,55 @@ export function createRemoteApi({
 
     const wasApprovedForSession = approvedActions.has(task.fingerprint);
     const approvedState = approvedActions.get(task.fingerprint);
-    if (wasApprovedForSession && !['write_file', 'git_commit'].includes(task.action)) {
+    if (wasApprovedForSession && !['write_file', 'edit_file', 'upload_file', 'git_commit'].includes(task.action)) {
       setStatus(task, 'running', { message: undefined });
       void executeTask(task);
       return task;
     }
 
-    if (task.action === 'write_file') {
+    if (['write_file', 'edit_file'].includes(task.action)) {
       try {
-        const preview = await previewWorkspaceWrite(getWorkspaceRoot(), task.args.path, task.args.content, {
-          fullComputerAccess: task.fullComputerAccess,
-        });
+        const prepared = task.action === 'edit_file'
+          ? await prepareWorkspaceEdit(getWorkspaceRoot(), task.args.path, task.args.edits, { fullComputerAccess: task.fullComputerAccess })
+          : {
+            content: task.args.content,
+            preview: await previewWorkspaceWrite(getWorkspaceRoot(), task.args.path, task.args.content, {
+              fullComputerAccess: task.fullComputerAccess,
+            }),
+          };
         if (task.status !== 'preparing') return task;
-        if (wasApprovedForSession && approvedState && preview.exists === approvedState.exists && preview.before === approvedState.before) {
+        task.editContent = task.action === 'edit_file' ? prepared.content : null;
+        const expectedWriteState = { exists: prepared.preview.exists, before: prepared.preview.before };
+        if (wasApprovedForSession && approvedState && prepared.preview.exists === approvedState.exists
+          && prepared.preview.before === approvedState.before) {
           setStatus(task, 'running', { message: undefined });
-          void executeTask(task, { exists: preview.exists, before: preview.before });
+          void executeTask(task, expectedWriteState);
           return task;
         }
-        task.preview = preview;
+        task.preview = prepared.preview;
       } catch (error) {
         if (task.status !== 'preparing') return task;
         setStatus(task, 'error', { error: error.message || 'Could not prepare a safe file preview.', resultSummary: error.message || 'Could not prepare a safe file preview.' });
+        return task;
+      }
+    }
+    if (task.action === 'upload_file') {
+      try {
+        const prepared = await previewWorkspaceUpload(getWorkspaceRoot(), task.args.path, task.uploadContent, {
+          fullComputerAccess: task.fullComputerAccess,
+        });
+        if (task.status !== 'preparing') return task;
+        const currentState = prepared.expectedWriteState;
+        if (wasApprovedForSession && approvedState && currentState.exists === approvedState.exists
+          && currentState.bytes === approvedState.bytes && currentState.sha256 === approvedState.sha256) {
+          setStatus(task, 'running', { message: undefined });
+          void executeTask(task, currentState);
+          return task;
+        }
+        task.preview = prepared;
+      } catch (error) {
+        if (task.status !== 'preparing') return task;
+        setStatus(task, 'error', { error: error.message || 'Could not prepare a safe upload preview.', resultSummary: error.message || 'Could not prepare a safe upload preview.' });
         return task;
       }
     }
@@ -836,7 +944,8 @@ export function createRemoteApi({
       });
     }
     if (req.method === 'POST' && url.pathname === '/v1/tasks') {
-      const request = validateTaskBody(await readJson(req));
+      const { value, bytes } = await readJson(req, MAX_UPLOAD_BODY_BYTES);
+      const request = validateTaskBody(value, bytes);
       assertControlActive(requestControlEpoch);
       const task = await createTask(request, requestControlEpoch);
       return sendJson(res, 202, arenaTaskResponse(task), {

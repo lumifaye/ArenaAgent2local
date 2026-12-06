@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -7,6 +8,7 @@ import crypto from 'node:crypto';
 const execAsync = promisify(exec);
 const MAX_READ_BYTES = 256 * 1024;
 const MAX_WRITE_BYTES = 256 * 1024;
+export const MAX_UPLOAD_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_SEARCH_FILES = 1_200;
 const MAX_SEARCH_DIRECTORIES = 2_000;
 const MAX_SEARCH_RESULTS = 60;
@@ -317,9 +319,119 @@ export async function previewWorkspaceWrite(root, relativePath, content, options
   };
 }
 
+export async function prepareWorkspaceEdit(root, relativePath, edits, options = {}) {
+  if (!Array.isArray(edits) || edits.length < 1 || edits.length > 100) {
+    throw new Error('Provide between 1 and 100 exact-text edit operations.');
+  }
+  const original = await readForAgent(root, relativePath, options);
+  let content = original.content;
+  for (let index = 0; index < edits.length; index += 1) {
+    const edit = edits[index];
+    if (!edit || typeof edit !== 'object' || typeof edit.find !== 'string' || !edit.find.length || typeof edit.replace !== 'string') {
+      throw new Error(`Edit ${index + 1} needs non-empty find text and string replacement text.`);
+    }
+    if (edit.find.includes('\0') || edit.replace.includes('\0')) throw new Error(`Edit ${index + 1} cannot contain null characters.`);
+    const first = content.indexOf(edit.find);
+    if (first === -1) throw new Error(`Edit ${index + 1} could not find its exact text. Read the latest file and retry with fresh context.`);
+    if (edit.replaceAll === true) {
+      content = content.split(edit.find).join(edit.replace);
+    } else {
+      const second = content.indexOf(edit.find, first + edit.find.length);
+      if (second !== -1) throw new Error(`Edit ${index + 1} matched more than once. Provide a more specific find string or set replaceAll:true deliberately.`);
+      content = `${content.slice(0, first)}${edit.replace}${content.slice(first + edit.find.length)}`;
+    }
+    if (Buffer.byteLength(content, 'utf8') > MAX_WRITE_BYTES) {
+      throw new Error(`The edited file would exceed ${Math.round(MAX_WRITE_BYTES / 1024)} KB.`);
+    }
+  }
+  return {
+    content,
+    expectedWriteState: { exists: true, before: original.content },
+    preview: {
+      path: original.path,
+      outsideWorkspace: path.isAbsolute(original.path) && (!root || !insideRoot(root, original.path)),
+      before: original.content,
+      after: content,
+      exists: true,
+      truncated: false,
+    },
+  };
+}
+
+async function hashFile(filePath) {
+  const hash = crypto.createHash('sha256');
+  for await (const chunk of createReadStream(filePath)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+function uploadFileState(info, sha256) {
+  return { exists: Boolean(info), bytes: info?.size ?? 0, sha256: sha256 || null };
+}
+
+export async function previewWorkspaceUpload(root, relativePath, content, options = {}) {
+  if (!Buffer.isBuffer(content)) throw new Error('Upload content must be a byte buffer.');
+  if (content.byteLength > MAX_UPLOAD_FILE_BYTES) throw new Error(`Uploads are limited to ${Math.round(MAX_UPLOAD_FILE_BYTES / (1024 * 1024))} MB.`);
+  const fullComputerAccess = options.fullComputerAccess === true;
+  const target = await resolveAgentPath(root, relativePath, { allowMissing: true, fullComputerAccess });
+  const info = await fs.lstat(target).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (info?.isDirectory()) throw new Error('A folder cannot be overwritten with an uploaded file.');
+  const beforeSha256 = info ? await hashFile(target) : null;
+  const afterSha256 = crypto.createHash('sha256').update(content).digest('hex');
+  return {
+    path: pathForAgent(root, target),
+    outsideWorkspace: !insideRoot(root, target),
+    exists: Boolean(info),
+    beforeBytes: info?.size ?? 0,
+    beforeSha256,
+    afterBytes: content.byteLength,
+    afterSha256,
+    expectedWriteState: uploadFileState(info, beforeSha256),
+  };
+}
+
+export async function writeWorkspaceUpload(root, relativePath, content, expectedState = null, options = {}) {
+  if (!Buffer.isBuffer(content)) throw new Error('Upload content must be a byte buffer.');
+  if (content.byteLength > MAX_UPLOAD_FILE_BYTES) throw new Error(`Uploads are limited to ${Math.round(MAX_UPLOAD_FILE_BYTES / (1024 * 1024))} MB.`);
+  const fullComputerAccess = options.fullComputerAccess === true;
+  const target = await resolveAgentPath(root, relativePath, { allowMissing: true, fullComputerAccess });
+  const oldInfo = await fs.lstat(target).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (oldInfo?.isDirectory()) throw new Error('A folder cannot be overwritten with an uploaded file.');
+  if (expectedState) {
+    if (Boolean(oldInfo) !== expectedState.exists) throw new Error('The file changed after you reviewed the upload. Request a fresh approval preview.');
+    if (oldInfo) {
+      const currentHash = await hashFile(target);
+      if (oldInfo.size !== expectedState.bytes || currentHash !== expectedState.sha256) {
+        throw new Error('The file changed after you reviewed the upload. Request a fresh approval preview.');
+      }
+    }
+  }
+  const mode = oldInfo?.mode ? oldInfo.mode & 0o777 : (fullComputerAccess && !insideRoot(root, target) ? 0o600 : 0o644);
+  const temporary = `${target}.arena-local-${crypto.randomBytes(6).toString('hex')}.tmp`;
+  let handle;
+  try {
+    handle = await fs.open(temporary, 'wx', mode);
+    await handle.writeFile(content);
+    await handle.sync();
+    await handle.close();
+    handle = null;
+    await fs.rename(temporary, target);
+  } catch (error) {
+    await handle?.close().catch(() => {});
+    await fs.unlink(temporary).catch(() => {});
+    throw error;
+  }
+  const sha256 = crypto.createHash('sha256').update(content).digest('hex');
+  return { path: pathForAgent(root, target), bytes: content.byteLength, sha256, written: true };
+}
+
 export async function runWorkspaceCommand(root, command, explicitCwd = null) {
   if (typeof command !== 'string' || !command.trim()) throw new Error('A non-empty command is required.');
-  if (command.length > 2_000) throw new Error('Commands are limited to 2,000 characters.');
   if (command.includes('\0')) throw new Error('Commands cannot contain null characters.');
 
   let cwd;
@@ -400,4 +512,4 @@ export function actionFingerprint(name, args) {
 }
 
 export const READ_TOOLS = new Set(['list_files', 'read_file', 'search_text']);
-export const CHANGE_TOOLS = new Set(['write_file', 'run_command']);
+export const CHANGE_TOOLS = new Set(['write_file', 'edit_file', 'upload_file', 'run_command']);

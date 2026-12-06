@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102a66">
-  <meta name="description" content="Arena Local v0.1.24 makes the Windows x64 C++ beta visible beside the main app and adds a standalone download.">
+  <meta name="description" content="Arena Local v0.1.25 adds exact-text file editing, binary uploads, ngrok URL settings, and a safer persistent Arena context prompt.">
   <meta property="og:title" content="Updates — Arena Local">
-  <meta property="og:description" content="See what's new in Arena Local v0.1.24: improved C++ beta packaging and a standalone Windows x64 beta download.">
+  <meta property="og:description" content="See what's new in Arena Local v0.1.25: exact-text editing, binary uploads, static ngrok domains, and safer setup context.">
   <title>Updates // Arena Local</title>
   <link rel="canonical" href="https://lumifaye.github.io/ArenaAgent2local/changelog.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -28,8 +28,18 @@
       <main id="main" class="subpage-main">
         <p class="breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span> Updates</p>
         <section class="page-hero page-hero-compact" aria-labelledby="page-title">
-          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Find the native beta.<br><span>Now packaged separately.</span></h1><p>Version 0.1.24 puts the C++ beta beside Arena Local and provides a direct Windows x64 download.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.24 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.24" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
-          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.24</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Safer local edits.<br><span>More connection control.</span></h1><p>Version 0.1.25 adds reviewed text edits and uploads, static ngrok URLs, and safer Arena context handoff.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.25 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.25" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
+          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.25</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.25 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.25</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add exact-text file edits with stale-state checks and binary uploads up to 8 MB with local path, size, and SHA-256 approval previews.</li><li>Allow shell commands longer than the former 2,000-character limit while retaining the bounded JSON body and 30-second command timeout.</li><li>Add rotating/static ngrok URL settings and 0–100 vibecodeness and human-made-lookingness sliders with authorship guidance.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Replace the combined full-computer No-Ask 30-second delay with immediate slide-to-unlock and final native confirmation; keep challenge expiry and local state checks.</li><li>Allow a clearly disclosed Arena built-in web-search fallback when local search is disabled or fails; it does not replace local page scraping.</li><li>Update desktop warnings, the agent guide, FAQ, safety pages, and release checks for the new file actions and permission behavior.</li></ul></div>
+            <div class="change-group"><span class="change-label change-fix">SECURITY</span><ul><li>Save the Arena cloud-sandbox context without the bearer key. The setup prompt requires the key only in bridge Authorization headers and warns that cloud-file privacy/persistence cannot be verified by Arena Local.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.25 Windows installer">Download v0.1.25 installer <span aria-hidden="true">↓</span></a>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/ArenaLocalBeta.exe" aria-label="Download Arena Local C++ beta executable">Download standalone C++ beta <span aria-hidden="true">↓</span></a>
+          </div></article>
         </section>
 
         <section class="page-section" aria-label="Version 0.1.24 release notes">
@@ -121,7 +131,7 @@
         <section class="page-section" aria-label="Version 0.1.13 release notes">
           <article class="changelog-entry"><div class="changelog-marker"><span>0.1.13</span><small>NOV 27, 2026 UTC</small></div><div class="changelog-content">
             <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Type <code>/btw</code> and press Enter in the embedded Arena chat composer to open a separate sandboxed window at <code>https://arena.ai/chat/direct?model_a=claude-sonnet-5-5-high</code>. The command is cleared instead of being submitted, and the new window shares the persistent Arena sign-in session.</li></ul></div>
-            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Direct public web searches and page fetches through Arena Local's <code>web_search</code> and <code>web_scrape</code> actions; do not fall back to assistant-side browsing when local tools are disabled or fail.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Prefer Arena Local's <code>web_search</code> and <code>web_scrape</code> actions for local web access. Current setup guidance permits Arena's built-in web search as a clearly disclosed fallback if local search is disabled or fails; it is not a replacement for local page scraping.</li></ul></div>
             <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.13/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.13 Windows installer">Download v0.1.13 installer <span aria-hidden="true">↓</span></a>
           </div></article>
         </section>
@@ -206,7 +216,7 @@
 
         <section class="page-section" aria-label="Version 0.1.2 release notes">
           <article class="changelog-entry"><div class="changelog-marker"><span>0.1.2</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
-            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Support full-computer access with No-Ask only through an explicit local safety sequence: the exact warning, a 30-second lockout, slide-to-unlock, final native confirmation, and an additional warning before the remote link starts.</li><li>Rotate the pairing key when the combined mode is authorized; expire and invalidate unlock challenges when local access state changes, the workspace changes, or a connection starts.</li><li>Allow full-computer file tools to use absolute paths outside the selected workspace when explicitly enabled, while retaining text and size limits and local Ask/Read only controls.</li></ul></div>
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Support full-computer access with No-Ask only through an explicit local safety sequence: the exact warning, slide-to-unlock, final native confirmation, and an additional warning before the remote link starts. The former 30-second waiting period has been removed.</li><li>Rotate the pairing key when the combined mode is authorized; expire and invalidate unlock challenges when local access state changes, the workspace changes, or a connection starts.</li><li>Allow full-computer file tools to use absolute paths outside the selected workspace when explicitly enabled, while retaining text and size limits and local Ask/Read only controls.</li></ul></div>
             <div class="change-group"><span class="change-label change-tuned">HARDENED</span><ul><li>Restrict mode-changing IPC to the trusted local Arena Local window; the remote API rejects permission/scope injection and denies combined-mode tasks without local authorization.</li><li>Use a monotonic clock for the waiting period and reset dangerous access modes when the connection stops, fails, the pairing key rotates, the workspace changes, or the app closes.</li><li>Show prominent combined-mode warnings and identify outside-workspace writes in the desktop review UI.</li></ul></div>
             <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.2/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.2 Windows installer">Download v0.1.2 installer <span aria-hidden="true">↓</span></a>
           </div></article>

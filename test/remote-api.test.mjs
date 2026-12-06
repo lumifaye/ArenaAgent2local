@@ -484,7 +484,7 @@ test('full-computer access reads absolute paths and still requires Ask approval 
   });
   const blockedNoAskRead = await blockedNoAskReadResponse.json();
   assert.equal(blockedNoAskRead.status, 'denied');
-  assert.match(blockedNoAskRead.message, /local 30-second safety unlock/i);
+  assert.match(blockedNoAskRead.message, /local safety unlock confirmation/i);
 
   const blockedAutoWrite = await postTask(fixture, {
     requestId: 'outside-noask-001',
@@ -524,6 +524,89 @@ test('shell commands wait for desktop approval in Ask mode', async (t) => {
   await fixture.api.approveTask(queued.taskId, 'approve');
   const completed = await waitForTask(fixture, queued.taskId, (task) => task.status === 'completed');
   assert.match(completed.result.stdout, /held-for-approval/i);
+});
+
+test('shell command requests are accepted above the former 2,000-character cap', async (t) => {
+  const fixture = await makeFixture(t);
+  const command = `echo "${'x'.repeat(2_500)}"`;
+  const response = await postTask(fixture, {
+    requestId: 'long-command-01',
+    action: 'run_command',
+    args: { command },
+  });
+  assert.equal(response.status, 202);
+  const queued = await response.json();
+  assert.equal(queued.status, 'awaiting_approval');
+  assert.equal(fixture.api.getTasks().find((task) => task.taskId === queued.taskId).args.command, command);
+});
+
+test('exact-text edit actions show the resulting diff and wait for local approval', async (t) => {
+  const fixture = await makeFixture(t);
+  await fs.writeFile(path.join(fixture.workspaceRoot, 'editable.txt'), 'title = old\nstatus = draft\n');
+  const response = await postTask(fixture, {
+    requestId: 'edit-file-test-01',
+    action: 'edit_file',
+    args: {
+      path: 'editable.txt',
+      edits: [
+        { find: 'title = old', replace: 'title = new' },
+        { find: 'status = draft', replace: 'status = ready' },
+      ],
+    },
+  });
+  assert.equal(response.status, 202);
+  const queued = await response.json();
+  assert.equal(queued.status, 'awaiting_approval');
+  const desktopTask = fixture.api.getTasks().find((task) => task.taskId === queued.taskId);
+  assert.deepEqual(desktopTask.args, { path: 'editable.txt', editCount: 2 });
+  assert.equal(desktopTask.preview.before, 'title = old\nstatus = draft\n');
+  assert.equal(desktopTask.preview.after, 'title = new\nstatus = ready\n');
+  await fixture.api.approveTask(queued.taskId, 'approve');
+  const completed = await waitForTask(fixture, queued.taskId, (task) => task.status === 'completed');
+  assert.equal(completed.result.written, true);
+  assert.equal(await fs.readFile(path.join(fixture.workspaceRoot, 'editable.txt'), 'utf8'), 'title = new\nstatus = ready\n');
+
+  await fs.writeFile(path.join(fixture.workspaceRoot, 'ambiguous.txt'), 'repeat repeat');
+  const ambiguous = await postTask(fixture, {
+    requestId: 'edit-file-test-02',
+    action: 'edit_file',
+    args: { path: 'ambiguous.txt', edits: [{ find: 'repeat', replace: 'once' }] },
+  });
+  assert.equal(ambiguous.status, 202);
+  const ambiguousTask = await ambiguous.json();
+  assert.equal(ambiguousTask.status, 'error');
+  assert.match(ambiguousTask.error, /matched more than once/i);
+});
+
+test('binary file uploads over the ordinary JSON limit are checksummed and locally approved', async (t) => {
+  const fixture = await makeFixture(t);
+  const contents = Buffer.alloc(400_000, 0);
+  contents[0] = 0;
+  contents[contents.length - 1] = 255;
+  const contentBase64 = contents.toString('base64');
+  const body = {
+    requestId: 'upload-file-test-01',
+    action: 'upload_file',
+    args: { path: 'large.bin', contentBase64 },
+  };
+  assert.ok(Buffer.byteLength(JSON.stringify(body), 'utf8') > 300_000);
+  const response = await postTask(fixture, body);
+  assert.equal(response.status, 202);
+  const queued = await response.json();
+  assert.equal(queued.status, 'awaiting_approval');
+  const desktopTask = fixture.api.getTasks().find((task) => task.taskId === queued.taskId);
+  assert.deepEqual(desktopTask.args, {
+    path: 'large.bin',
+    bytes: contents.byteLength,
+    sha256: desktopTask.preview.afterSha256,
+  });
+  assert.equal(JSON.stringify(desktopTask).includes(contentBase64), false);
+  assert.equal(desktopTask.preview.afterBytes, contents.byteLength);
+  assert.equal(desktopTask.preview.exists, false);
+  await fixture.api.approveTask(queued.taskId, 'approve');
+  const completed = await waitForTask(fixture, queued.taskId, (task) => task.status === 'completed');
+  assert.equal(completed.result.bytes, contents.byteLength);
+  assert.deepEqual(await fs.readFile(path.join(fixture.workspaceRoot, 'large.bin')), contents);
 });
 
 test('approval is refused if a file changes after the desktop diff was reviewed', async (t) => {

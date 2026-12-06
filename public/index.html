@@ -61,10 +61,10 @@
       <div class="sidebar-security">
         <div class="security-icon">◇</div>
         <strong>Local permission gate</strong>
-        <p id="sidebarSecurityCopy">Arena can only request scoped actions. File writes, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
+        <p id="sidebarSecurityCopy">Arena can only request scoped actions. Text writes/edits, binary uploads, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
       </div>
       <button class="settings-launcher" id="openSettingsBtn" type="button" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsDialog"><span class="settings-launcher-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
-      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.24</span></div>
+      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.25</span></div>
     </aside>
 
     <button class="chat-focus-peek" id="chatFocusPeekBtn" type="button" aria-label="Open Arena Local quick controls" aria-controls="chatFocusDrawer" aria-expanded="false" title="Open Arena Local quick controls"><span aria-hidden="true">›</span></button>
@@ -133,8 +133,8 @@
 
       <div class="content-grid">
         <section class="primary-column">
-          <div class="full-computer-access-banner" id="fullComputerAccessBanner" role="alert" hidden><span class="full-access-banner-icon">‼</span><div><strong id="fullComputerAccessBannerTitle">EXTREMELY DANGEROUS · FULL-COMPUTER ACCESS ACTIVE</strong><p id="fullComputerAccessBannerCopy">Arena can list, read, search, and request writes anywhere this OS account can access, including private and credential files. Requested contents can be sent to Arena.ai. Ask mode still requires local write approval. Stop the remote link to disable this mode and rotate the pairing key.</p></div></div>
-          <div class="danger-mode-banner" id="dangerModeBanner" role="alert" hidden><span class="danger-banner-icon">!</span><div><strong id="dangerModeTitle">VERY DANGEROUS · NO-ASK MODE ACTIVE</strong><p id="dangerModeCopy">Arena file writes, Git commits, and terminal commands execute immediately. Shell commands can reach files outside the selected workspace. Stop the link, rotate the key, choose a different folder, switch to Ask or Read only, or close Arena Local to disable this mode.</p></div></div>
+          <div class="full-computer-access-banner" id="fullComputerAccessBanner" role="alert" hidden><span class="full-access-banner-icon">‼</span><div><strong id="fullComputerAccessBannerTitle">EXTREMELY DANGEROUS · FULL-COMPUTER ACCESS ACTIVE</strong><p id="fullComputerAccessBannerCopy">Arena can list, read, search, and request text writes/edits or binary uploads anywhere this OS account can access, including private and credential files. Requested contents can be sent to Arena.ai. Ask mode still requires local approval for changes. Stop the remote link to disable this mode and rotate the pairing key.</p></div></div>
+          <div class="danger-mode-banner" id="dangerModeBanner" role="alert" hidden><span class="danger-banner-icon">!</span><div><strong id="dangerModeTitle">VERY DANGEROUS · NO-ASK MODE ACTIVE</strong><p id="dangerModeCopy">Arena text writes/edits, binary uploads, Git commits, and terminal commands execute immediately. Shell commands can reach files outside the selected workspace. Stop the link, rotate the key, choose a different folder, switch to Ask or Read only, or close Arena Local to disable this mode.</p></div></div>
           <div class="live-ask" id="liveAskBanner" role="status" aria-live="polite" hidden>
             <div class="live-ask-main">
               <span class="live-ask-pulse" aria-hidden="true"></span>
@@ -172,6 +172,12 @@
                 <button class="secondary-button" id="saveNgrokTokenBtn" type="button">Save token</button>
               </div>
               <div class="token-status-row"><span class="token-indicator" id="tokenIndicator"></span><span id="ngrokTokenStatus">No ngrok token saved</span><button class="text-button" id="forgetNgrokTokenBtn" type="button" hidden>Forget</button></div>
+              <div class="ngrok-url-settings">
+                <div class="ngrok-url-mode"><label for="ngrokUrlMode">Tunnel URL mode</label><select id="ngrokUrlMode"><option value="rotating">Rotating ngrok URL</option><option value="static">Static ngrok development URL</option></select></div>
+                <div class="ngrok-domain-field" id="ngrokDomainField" hidden><label for="ngrokDomainInput">Static ngrok development domain</label><input class="file-filter" id="ngrokDomainInput" type="text" inputmode="url" autocomplete="off" placeholder="your-name.ngrok-free.app"><small>Enter the hostname assigned to your ngrok account only—no https:// or path.</small></div>
+                <button class="secondary-button" id="saveNgrokUrlSettingsBtn" type="button">Save URL settings</button>
+                <p class="ngrok-url-note" id="ngrokUrlNote">Rotating URLs are generated when you connect. Choose a static domain assigned to your ngrok account to reuse the same hostname.</p>
+              </div>
               <div class="start-row"><button class="primary-button start-tunnel-button" id="startTunnelBtn" type="button" disabled><span class="start-icon">↗</span><span id="startTunnelLabel">Start remote connection</span></button><button class="secondary-button cancel-tunnel-button" id="cancelTunnelBtn" type="button" hidden>Cancel attempt</button><span class="start-note" id="startNote">The public link is created only when you start it.</span></div>
             </div>
             <div class="live-connection" id="liveConnection" hidden>
@@ -181,7 +187,7 @@
               <div class="link-actions"><div class="key-hint"><span class="key-dot"></span> Pairing key ending in <strong id="pairingHint">••••••</strong><button class="text-button" id="rotatePairingBtn" type="button">Rotate key</button></div><div class="link-control-actions"><button class="secondary-button" id="pauseControlBtn" type="button" aria-pressed="false">Pause control</button><button class="danger-text-button" id="stopTunnelBtn" type="button">Stop connection</button></div></div>
               <p class="control-pause-notice" id="controlPauseNotice" role="status" aria-live="polite" hidden>Remote control is paused on this computer. The HTTPS link and pairing key are unchanged; health checks still work, but other requests are blocked. Pending approvals are cancelled. Actions already running may finish.</p>
             </div>
-            <div class="bridge-disclaimer"><span>!</span><p id="bridgeDisclaimerCopy">The bearer key lets Arena read files in this workspace. Rotate or stop the link to revoke it. Writes, Git commits, and shell commands pause for desktop approval. Web search and scraping start disabled and require native confirmation to enable.</p></div>
+            <div class="bridge-disclaimer"><span>!</span><p id="bridgeDisclaimerCopy">The bearer key lets Arena read files in this workspace. Rotate or stop the link to revoke it. Text writes/edits, binary uploads, Git commits, and shell commands pause for desktop approval. Web search and scraping start disabled and require native confirmation to enable.</p></div>
           </section>
 
           <section class="chat-card panel" id="chat" aria-labelledby="chatTitle">
@@ -320,7 +326,7 @@
 
           <section class="approval-section" id="approvals">
             <div class="section-title-row"><div><span class="section-eyebrow">LOCAL ACTION GATE</span><h2>Approval queue</h2></div><span class="approval-count" id="approvalCount">0</span></div>
-            <div class="approval-queue" id="approvalQueue"><div class="empty-state"><span class="empty-orbit">◇</span><div><strong>Nothing needs approval</strong><p>When Arena requests a file write, Git commit, terminal command, or changing Roblox Studio tool, review it here first.</p></div></div></div>
+            <div class="approval-queue" id="approvalQueue"><div class="empty-state"><span class="empty-orbit">◇</span><div><strong>Nothing needs approval</strong><p>When Arena requests a text write/edit, binary upload, Git commit, terminal command, or changing Roblox Studio tool, review it here first.</p></div></div></div>
           </section>
 
           <section class="activity-section" id="activity">
@@ -343,7 +349,7 @@
             <div class="inspector-heading"><div><span class="section-eyebrow">PERMISSION MODE</span><h2>Your rules</h2></div><span class="permission-shield">◇</span></div>
             <label for="permissionMode" class="select-label">Changes from Arena</label>
             <div class="select-wrap"><select id="permissionMode"><option value="ask">Ask before changes</option><option value="read-only">Read only</option><option value="no-ask">No approval — VERY DANGEROUS</option></select><span>⌄</span></div>
-            <p id="permissionDescription" class="permission-description">Reads and Git/process inspection are available. Writes, Git commits, and commands pause for approval.</p>
+            <p id="permissionDescription" class="permission-description">Reads and Git/process inspection are available. Text writes/edits, binary uploads, Git commits, and commands pause for approval.</p>
             <div class="permission-list">
               <div><span class="permission-check allowed">✓</span><span>List, read, search files</span><b id="readRule">ALLOW</b></div>
               <div><span class="permission-check ask">!</span><span>Write files, commit Git, or run commands</span><b id="changeRule">ASK</b></div>
@@ -371,7 +377,7 @@
 
   <dialog class="file-dialog settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
     <div class="dialog-header"><div><span class="section-eyebrow">LOCAL APP PREFERENCES</span><h2 id="settingsTitle">Settings</h2></div><button class="icon-button" id="closeSettingsBtn" type="button" aria-label="Close settings">×</button></div>
-    <p class="settings-intro">Profile, instructions, and appearance are saved in this app’s private user settings. Profile text is added to the generated prompt when you copy it; paste a fresh prompt into each new Arena conversation. It is not stored in this repository, and it is not automatically added to Arena’s saved instructions.</p>
+    <p class="settings-intro">Profile details, style preferences, instructions, and appearance are saved in this app’s private user settings. They are included in the generated prompt when you copy it; paste a fresh prompt into each new Arena conversation. They are not stored in this repository or automatically added to Arena’s saved instructions.</p>
     <div class="settings-grid">
       <section class="settings-section settings-profile" aria-labelledby="settingsProfileTitle">
         <div><span class="section-eyebrow">ARENA PERSONALIZATION</span><h3 id="settingsProfileTitle">Your profile &amp; instructions</h3></div>
@@ -381,6 +387,8 @@
           <div class="settings-field"><label for="arenaProfilePronouns">Pronouns</label><input class="file-filter" id="arenaProfilePronouns" type="text" maxlength="80" autocomplete="off" placeholder="e.g. they/them"></div>
           <div class="settings-field settings-field-wide"><label for="arenaProfileAboutMe">About me</label><textarea class="settings-textarea" id="arenaProfileAboutMe" maxlength="1200" rows="3" placeholder="Share context that helps Arena tailor its answers."></textarea></div>
           <div class="settings-field settings-field-wide"><label for="arenaGlobalInstructions">Custom Arena instructions</label><textarea class="settings-textarea" id="arenaGlobalInstructions" maxlength="4000" rows="4" placeholder="Global guidance for Arena, separate from this repository’s ARENA.md."></textarea><small>Saved locally in Arena Local settings, not in Git or ARENA.md.</small></div>
+          <div class="settings-field settings-field-wide settings-slider-field"><div class="settings-slider-heading"><label for="arenaVibecodeness">Vibecodeness</label><output id="arenaVibecodenessValue" for="arenaVibecodeness">50 / 100</output></div><input id="arenaVibecodeness" type="range" min="0" max="100" step="1" value="50" aria-describedby="arenaVibecodenessHelp"><small id="arenaVibecodenessHelp">0 = deliberate and conventional · 100 = exploratory and fast-iterating</small></div>
+          <div class="settings-field settings-field-wide settings-slider-field"><div class="settings-slider-heading"><label for="arenaHumanMadeLookingness">Human-made-lookingness</label><output id="arenaHumanMadeLookingnessValue" for="arenaHumanMadeLookingness">50 / 100</output></div><input id="arenaHumanMadeLookingness" type="range" min="0" max="100" step="1" value="50" aria-describedby="arenaHumanMadeLookingnessHelp"><small id="arenaHumanMadeLookingnessHelp">0 = neutral presentation · 100 = more natural, hand-crafted style. Do not misrepresent authorship.</small></div>
         </div>
       </section>
 
@@ -440,10 +448,10 @@
     <div class="combined-unlock-top"><span>LOCAL-ONLY SAFETY LOCK</span><b>EXTREMELY DANGEROUS</b></div>
     <h2 id="fullNoAskUnlockTitle">Full computer + No-Ask</h2>
     <p class="combined-warning-quote" id="fullNoAskWarningText">you are SERIOUSLY playing with fire right now. please do NOT use this on a main computer and instead ONLY use this on a computer you do NOT care about at all. I'm serious. like. really serious. PLEASE. LISTEN. this setting is for purely expiermental purposes</p>
-    <p class="combined-unlock-detail">This gives the Arena session full file access through explicit absolute paths and lets it write files, commit staged Git changes, run shell commands, and change Roblox Studio without per-action approval. Git uses a separately selected local repository; GitHub pushes are never remote actions and still require local review and native confirmation. Your OS user account is not sandboxed; data loss and private-file exposure are possible. The pairing key will rotate when you enable it. This cannot be enabled by an Arena API request.</p>
-    <div class="combined-countdown" id="fullNoAskCountdown" role="status" aria-live="polite">Wait 30 seconds before the slider unlocks.</div>
-    <progress class="combined-progress" id="fullNoAskProgress" max="30" value="0" aria-label="30-second safety waiting period"></progress>
-    <label class="combined-slider-label" for="fullNoAskSlider">After the timer reaches zero, slide all the way to the right to unlock Continue.</label>
+    <p class="combined-unlock-detail">This gives the Arena session full file access through explicit absolute paths and lets it write/edit text files, upload binary files, commit staged Git changes, run shell commands, and change Roblox Studio without per-action approval. Uploads can overwrite their destination. Git uses a separately selected local repository; GitHub pushes are never remote actions and still require local review and native confirmation. Your OS user account is not sandboxed; data loss and private-file exposure are possible. The pairing key will rotate when you enable it. This cannot be enabled by an Arena API request.</p>
+    <div class="combined-countdown" id="fullNoAskCountdown" role="status" aria-live="polite">No delay. Slide all the way right to continue.</div>
+    <progress class="combined-progress" id="fullNoAskProgress" max="100" value="0" aria-label="Local slide-to-unlock progress"></progress>
+    <label class="combined-slider-label" for="fullNoAskSlider">Slide all the way to the right to continue to the final native confirmation.</label>
     <input class="combined-slider" id="fullNoAskSlider" type="range" min="0" max="100" value="0" disabled aria-label="Slide to unlock the combined full-computer and No-Ask mode">
     <div class="combined-unlock-actions"><button class="secondary-button" id="cancelFullNoAskUnlock" type="button">Cancel</button><button class="danger-unlock-button" id="continueFullNoAskUnlock" type="button" disabled>Continue to final warning</button></div>
     <p class="combined-unlock-foot">Canceling, closing this dialog, or letting the challenge expire leaves the current mode unchanged. A final native confirmation is still required.</p>

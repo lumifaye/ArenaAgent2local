@@ -152,6 +152,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .text-button { padding: 1px 0; border: 0; color: #87c9a9; background: transparent; font-size: 7px; cursor: pointer; }
 .text-button:hover { color: #c0f1d9; }
 .token-status-row .text-button { margin-left: auto; }
+.ngrok-url-settings { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(175px, .65fr) minmax(220px, 1fr) auto; align-items: end; gap: 8px; margin: 2px 0 2px 29px; }
+.ngrok-url-mode, .ngrok-domain-field { display: grid; gap: 5px; min-width: 0; }
+.ngrok-url-mode label, .ngrok-domain-field label { color: #94a3af; font-size: 7px; font-weight: 650; }
+.ngrok-url-mode select, .ngrok-domain-field input { width: 100%; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid rgba(145,167,188,.15); border-radius: 6px; color: #dce5eb; background: #0b1118; font-size: 8px; }
+.ngrok-domain-field small, .ngrok-url-note { color: #71818e; font-size: 7px; line-height: 1.5; }
+.ngrok-domain-field small { margin-top: -1px; }
+.ngrok-url-note { grid-column: 1 / -1; margin: -3px 0 0; }
+.ngrok-url-settings [hidden] { display: none; }
 .start-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 4px 0 0 29px; }
 .start-tunnel-button { display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; }
 .start-tunnel-button.full-access { color: #fff1ed; border-color: #ff8b78; background: #873c35; }
@@ -353,6 +361,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   .hero-copy { max-width: calc(100% - 140px); }
   .setup-grid { grid-template-columns: 1fr; }
   .token-entry, .token-status-row { grid-column: 1; margin-left: 29px; }
+  .ngrok-url-settings { grid-template-columns: minmax(0,1fr) minmax(0,1fr); margin-left: 29px; }
+  .ngrok-url-settings > button { justify-self: start; }
   .start-row { padding-left: 29px; }
 }
 @media (max-width: 930px) {
@@ -389,6 +399,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   .hero-trust { max-width: 300px; line-height: 1.4; }
   .bridge-card { padding-left: 12px; padding-right: 12px; }
   .token-entry, .token-status-row, .start-row { margin-left: 0; padding-left: 0; }
+  .ngrok-url-settings { grid-template-columns: 1fr; margin-left: 0; }
+  .ngrok-url-note { grid-column: 1; }
   .token-entry { align-items: stretch; }
   .token-entry input { min-width: 0; }
   .start-row { flex-wrap: wrap; }

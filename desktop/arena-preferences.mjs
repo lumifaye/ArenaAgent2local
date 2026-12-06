@@ -4,12 +4,17 @@ const PERSONALIZATION_LIMITS = Object.freeze({
   aboutMe: 1_200,
   instructions: 4_000,
 });
+const STYLE_SLIDERS = Object.freeze({
+  vibecodeness: 50,
+  humanMadeLookingness: 50,
+});
 
 export const DEFAULT_ARENA_PERSONALIZATION = Object.freeze({
   name: '',
   pronouns: '',
   aboutMe: '',
   instructions: '',
+  ...STYLE_SLIDERS,
 });
 
 export const DEFAULT_APPEARANCE_PREFERENCES = Object.freeze({
@@ -37,6 +42,13 @@ export function normalizeArenaPersonalization(value = {}) {
     if ([...text].length > maximum) throw new Error(`${field} must be ${maximum.toLocaleString('en-US')} characters or fewer.`);
     normalized[field] = text;
   }
+  for (const [field, defaultValue] of Object.entries(STYLE_SLIDERS)) {
+    const input = value[field] ?? defaultValue;
+    if (!Number.isInteger(input) || input < 0 || input > 100) {
+      throw new Error(`${field} must be an integer from 0 to 100.`);
+    }
+    normalized[field] = input;
+  }
   return normalized;
 }
 
@@ -47,6 +59,12 @@ export function formatArenaPersonalizationPrompt(value) {
   if (profile.pronouns) lines.push(`Pronouns: ${profile.pronouns}`);
   if (profile.aboutMe) lines.push(`About me: ${profile.aboutMe}`);
   if (profile.instructions) lines.push(`User's global Arena instructions:\n${profile.instructions}`);
+  if (profile.vibecodeness !== STYLE_SLIDERS.vibecodeness) {
+    lines.push(`Vibecodeness: ${profile.vibecodeness}/100 (lower means more deliberate and conventional; higher means more exploratory and fast-iterating).`);
+  }
+  if (profile.humanMadeLookingness !== STYLE_SLIDERS.humanMadeLookingness) {
+    lines.push(`Human-made-lookingness: ${profile.humanMadeLookingness}/100 (higher means a more natural, hand-crafted style; do not misrepresent authorship or claim AI-generated work was made by a person).`);
+  }
   if (!lines.length) return '';
 
   return [

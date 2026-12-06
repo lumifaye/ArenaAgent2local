@@ -1060,6 +1060,11 @@ body::before {
 .settings-dialog .file-filter { min-height: 33px; margin: 0; padding: 0 9px; font-size: 9px; }
 .settings-textarea { width: 100%; min-height: 64px; resize: vertical; padding: 8px 9px; border: 1px solid rgba(118, 185, 231, .28); border-radius: 3px; color: #e3f1ff; background: rgba(3, 12, 26, .76); font: inherit; font-size: 9px; line-height: 1.55; }
 .settings-textarea:focus-visible { outline: 2px solid rgba(125, 232, 255, .88); outline-offset: 2px; }
+.settings-slider-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings-slider-heading label { color: #bed5e9; font-size: 9px; font-weight: 650; }
+.settings-slider-heading output { color: #83d9ff; font-size: 8px; font-variant-numeric: tabular-nums; }
+.settings-slider-field input[type="range"] { width: 100%; margin: 3px 0 0; accent-color: #36c7ff; cursor: pointer; }
+.settings-slider-field input[type="range"]:focus-visible { outline: 2px solid rgba(125, 232, 255, .88); outline-offset: 2px; }
 .settings-dialog select { width: 100%; min-height: 32px; padding: 0 9px; border: 1px solid rgba(118, 185, 231, .28); border-radius: 3px; color: #e3f1ff; background: #0c1b32; font-size: 9px; }
 .settings-check-row { display: flex; align-items: flex-start; gap: 9px; color: #d3e5f4; cursor: pointer; }
 .settings-check-row input { flex: 0 0 auto; margin: 2px 0 0; accent-color: #36c7ff; }

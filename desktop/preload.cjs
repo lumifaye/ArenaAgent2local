@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('arenaLocal', {
   listGithubRepositories: invoke('arena:list-github-repositories'),
   chooseWorkspace: invoke('arena:choose-workspace'),
   saveNgrokToken: invoke('arena:save-ngrok-token'),
+  saveNgrokUrlSettings: invoke('arena:save-ngrok-url-settings'),
   forgetNgrokToken: invoke('arena:forget-ngrok-token'),
   startTunnel: invoke('arena:start-tunnel'),
   stopTunnel: invoke('arena:stop-tunnel'),

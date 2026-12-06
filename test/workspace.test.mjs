@@ -5,12 +5,16 @@ import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import {
   listWorkspace,
+  prepareWorkspaceEdit,
+  previewWorkspaceUpload,
   previewWorkspaceWrite,
   readForAgent,
+  runWorkspaceCommand,
   resolveWorkspaceRoot,
   resolveWorkspacePath,
   searchWorkspace,
   writeWorkspaceFile,
+  writeWorkspaceUpload,
 } from '../src/workspace.mjs';
 
 async function makeWorkspace(t) {
@@ -83,6 +87,59 @@ test('writes are workspace-relative and search skips protected directories', asy
   const matches = await searchWorkspace(root, 'find-me');
   assert.deepEqual(matches.matches.map((item) => item.path), ['src/app.js']);
   await assert.rejects(writeWorkspaceFile(root, '../outside.txt', 'nope'), /Parent-directory|outside/i);
+});
+
+test('exact-text edits require unique matches, produce a complete preview, and refuse stale approval state', async (t) => {
+  const { root } = await makeWorkspace(t);
+  const filePath = path.join(root, 'app.js');
+  const before = 'const label = "old";\nconst enabled = false;\n';
+  await fs.writeFile(filePath, before);
+  const prepared = await prepareWorkspaceEdit(root, 'app.js', [
+    { find: 'const label = "old";', replace: 'const label = "new";' },
+    { find: 'const enabled = false;', replace: 'const enabled = true;' },
+  ]);
+  assert.equal(prepared.preview.before, before);
+  assert.equal(prepared.preview.after, 'const label = "new";\nconst enabled = true;\n');
+  assert.deepEqual(prepared.expectedWriteState, { exists: true, before });
+  await assert.rejects(prepareWorkspaceEdit(root, 'app.js', [{ find: 'missing', replace: 'replacement' }]), /could not find/i);
+  await fs.writeFile(filePath, 'repeat repeat\n');
+  await assert.rejects(prepareWorkspaceEdit(root, 'app.js', [{ find: 'repeat', replace: 'once' }]), /matched more than once/i);
+  const replaceAll = await prepareWorkspaceEdit(root, 'app.js', [{ find: 'repeat', replace: 'once', replaceAll: true }]);
+  assert.equal(replaceAll.content, 'once once\n');
+  await fs.writeFile(filePath, 'changed after preview\n');
+  await assert.rejects(writeWorkspaceFile(root, 'app.js', prepared.content, prepared.expectedWriteState), /changed after you reviewed it/i);
+});
+
+test('binary uploads are byte-preserving, size-bounded, and bind approval to the old file hash', async (t) => {
+  const { root } = await makeWorkspace(t);
+  const binary = Buffer.from([0, 255, 1, 128, 65, 66, 0]);
+  const preview = await previewWorkspaceUpload(root, 'artifact.bin', binary);
+  assert.equal(preview.path, 'artifact.bin');
+  assert.equal(preview.exists, false);
+  assert.equal(preview.afterBytes, binary.byteLength);
+  assert.match(preview.afterSha256, /^[a-f0-9]{64}$/);
+  assert.deepEqual(preview.expectedWriteState, { exists: false, bytes: 0, sha256: null });
+  const result = await writeWorkspaceUpload(root, 'artifact.bin', binary, preview.expectedWriteState);
+  assert.equal(result.written, true);
+  assert.equal(result.bytes, binary.byteLength);
+  assert.equal(result.sha256, preview.afterSha256);
+  assert.deepEqual(await fs.readFile(path.join(root, 'artifact.bin')), binary);
+
+  const overwritePreview = await previewWorkspaceUpload(root, 'artifact.bin', Buffer.from('new bytes'));
+  await fs.writeFile(path.join(root, 'artifact.bin'), Buffer.from('external change'));
+  await assert.rejects(
+    writeWorkspaceUpload(root, 'artifact.bin', Buffer.from('new bytes'), overwritePreview.expectedWriteState),
+    /changed after you reviewed the upload/i,
+  );
+  await assert.rejects(previewWorkspaceUpload(root, '.env', binary), /protected/i);
+});
+
+test('shell commands longer than 2,000 characters are not rejected by an app-level character limit', async (t) => {
+  const { root } = await makeWorkspace(t);
+  const command = `echo ${'x'.repeat(2_200)}`;
+  const result = await runWorkspaceCommand(root, command);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stdout.trim(), 'x'.repeat(2_200));
 });
 
 test('full-computer access permits absolute paths outside the workspace when explicitly enabled', async (t) => {

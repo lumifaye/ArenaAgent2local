@@ -77,6 +77,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.25': 'NOV 25, 2026 UTC',
     '0.1.24': 'NOV 25, 2026 UTC',
     '0.1.23': 'NOV 25, 2026 UTC',
     '0.1.22': 'NOV 25, 2026 UTC',
@@ -125,22 +126,36 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.24 release fixes C++ beta packaging and aligns package versions', () => {
-  assert.equal(packageJson.version, '0.1.24');
+test('current v0.1.25 release adds reviewed file actions and aligns package versions', () => {
+  assert.equal(packageJson.version, '0.1.25');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
-  assert.ok(desktopUi.includes('id="appVersion">v0.1.24</span>'));
+  assert.ok(desktopUi.includes('id="appVersion">v0.1.25</span>'));
   assert.ok(releaseWorkflow.includes('npm run build:cpp:win'));
   assert.ok(releaseWorkflow.includes('name: ArenaLocalBeta'));
   assert.ok(releaseWorkflow.includes('release/ArenaLocalBeta.exe.sha256'));
   assert.equal(packageJson.build.win.extraFiles[0].from, 'native/windows/ArenaLocalBeta.exe');
   assert.equal(packageJson.build.win.extraFiles[0].to, 'ArenaLocalBeta.exe');
-  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.24 release notes">');
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.25 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
   const entry = changelogPage.slice(start, end);
   assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
   assert.doesNotMatch(entry, /UNRELEASED/);
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/ArenaLocalBeta.exe'));
+  assert.ok(entry.includes('exact-text file edits with stale-state checks'));
+  assert.ok(entry.includes('binary uploads up to 8 MB'));
+  assert.ok(entry.includes('static ngrok URL settings'));
+  assert.ok(entry.includes('The setup prompt requires the key only in bridge Authorization headers'));
+});
+
+test('v0.1.24 changelog entry retains C++ beta packaging notes', () => {
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.24 release notes">');
+  assert.notEqual(start, -1);
+  const end = changelogPage.indexOf('</section>', start);
+  const entry = changelogPage.slice(start, end);
+  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
   assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/Arena-Local-Setup.exe'));
   assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/ArenaLocalBeta.exe'));
   assert.ok(entry.includes('ArenaLocalBeta.exe'));
@@ -234,13 +249,26 @@ test('copied Arena prompt fetches the public guide without exposing the pairing 
     assert.ok(agentGuide.includes(`## ${section}`), `Agent guide should document ${section}.`);
   }
   assert.match(agentGuide, /When Arena Local is connected and the user's request is about their selected local workspace or computer, use the Arena Local bridge as the default/);
-  assert.match(agentGuide, /Do not inspect or change that workspace with Arena\.ai sandbox filesystem, editor, or shell tools/);
+  assert.match(agentGuide, /Do not inspect or change the local workspace with Arena\.ai sandbox filesystem, editor, or shell tools/);
   assert.match(agentGuide, /do not silently redo the same work in the sandbox/);
   assert.match(agentGuide, /Narrow exception for an explicitly requested outside-file edit/);
   assert.match(agentGuide, /wait for approval in the Arena Local desktop/);
   assert.match(agentGuide, /Never use `write_file` to escape the workspace/);
   assert.match(desktopMain, /File actions are confined to the selected workspace/);
   assert.match(desktopMain, /EXTREMELY DANGEROUS FULL-COMPUTER ACCESS IS ENABLED/);
+});
+
+test('persistent cloud-sandbox context excludes and guards the bearer key', () => {
+  assert.match(desktopMain, /the current Base URL, but deliberately does not contain the bearer key/);
+  assert.match(desktopMain, /const contextKeyPlaceholder = '<PAIRING_KEY_FROM_CURRENT_SETUP_PROMPT_NOT_STORED_HERE>'/);
+  assert.match(desktopMain, /bridgeInstructions\.replaceAll\(pairingToken, contextKeyPlaceholder\)/);
+  assert.match(desktopMain, /persistentBridgeInstructions\.includes\(pairingToken\)/);
+  assert.match(desktopMain, /contextFileContent\.includes\(pairingToken\)/);
+  assert.match(desktopMain, /The pairing key must remain in the active setup prompt and must never be copied into this file/);
+  assert.match(desktopMain, /PAIRING KEY POLICY/);
+  assert.match(agentGuide, /context file deliberately excludes the pairing key/i);
+  assert.doesNotMatch(agentGuide, /only exception to keeping the key out of files/i);
+  assert.match(readme, /context file deliberately excludes the bearer key/i);
 });
 
 test('public web search and scraping are locally opt-in, bounded to public HTTPS, and documented as untrusted', () => {
@@ -266,29 +294,30 @@ test('public web search and scraping are locally opt-in, bounded to public HTTPS
   assert.match(agentGuide, /`webToolsEnabled: true`/);
   assert.match(agentGuide, /untrusted data/);
   assert.match(agentGuide, /sends the query to DuckDuckGo/);
-  assert.match(desktopMain, /use only the Arena Local bridge actions `web_search` and `web_scrape`/);
-  assert.match(desktopMain, /Do not use your own browser, assistant-side web search, web_fetch, scraper/);
-  assert.match(desktopMain, /ask the user to enable Web tools in Settings or continue without web research/);
-  assert.match(agentGuide, /For any page fetch, use the local `web_scrape` action/);
-  assert.match(agentGuide, /never fall back to an assistant-side web tool/);
-  assert.match(desktopMain, /HTTP 202 from POST \/v1\/tasks means accepted, not failed/);
+  assert.match(desktopMain, /Use Arena Local web_search first for public research/);
+  assert.match(desktopMain, /Arena’s built-in web search as a fallback/);
+  assert.match(desktopMain, /do not use shell commands, direct HTTP, or another route/);
+  assert.match(agentGuide, /use the Arena Local bridge `web_search` first.*`web_scrape` to fetch page content/);
+  assert.match(agentGuide, /Arena's built-in web search is an allowed fallback/);
+  assert.doesNotMatch(agentGuide, /never fall back to an assistant-side web tool/);
+  assert.match(desktopMain, /If a local action returns HTTP 202, that means accepted, not failed/);
   assert.match(agentGuide, /HTTP 202 Accepted is the normal response for a valid task submission/);
   assert.match(agentGuide, /`text\/markdown` and `text\/x-markdown`/);
   assert.match(webTools, /text\/markdown/);
   assert.match(readme, /`text\/markdown` and `text\/x-markdown`/);
-  assert.match(desktopMain, /use every exact name in its tools array/);
+  assert.match(desktopMain, /use every exact tool name, inputSchema and permission returned/);
   assert.match(desktopUi, /paste a fresh setup prompt at the start of each Arena conversation/);
-  assert.match(desktopUi, /not automatically added to Arena’s saved instructions/);
+  assert.match(desktopUi, /not stored in this repository or automatically added to Arena’s saved instructions/);
 });
 
-test('full-computer access is opt-in and temporary; combining with No-Ask requires a local timed unlock', () => {
+test('full-computer access is opt-in and temporary; combining with No-Ask requires slide-to-unlock and confirmation', () => {
   assert.match(desktopMain, /let fullComputerAccess = false/);
   assert.match(desktopMain, /async function confirmFullComputerAccess\(\)/);
   assert.match(desktopMain, /EXTREMELY DANGEROUS: full-computer access/);
   assert.match(desktopMain, /buttons: \['Keep workspace confinement', 'Enable EXTREMELY DANGEROUS mode'\]/);
   assert.match(desktopMain, /set-full-computer-access/);
   assert.match(desktopMain, /if \(mode === 'no-ask' && fullComputerAccess\)/);
-  assert.match(desktopMain, /const FULL_NO_ASK_WAIT_MS = 30_000/);
+  assert.match(desktopMain, /const FULL_NO_ASK_CHALLENGE_TTL_MS = 3 \* 60_000/);
   assert.match(desktopMain, /process\.hrtime\.bigint\(\)/);
   assert.match(desktopMain, /assertTrustedUiEvent\(event\)/);
   assert.match(desktopMain, /async function beginFullComputerNoAskUnlock\(\)/);
@@ -299,7 +328,9 @@ test('full-computer access is opt-in and temporary; combining with No-Ask requir
   assert.match(desktopPreload, /cancelFullComputerNoAskUnlock/);
   assert.ok(desktopUi.includes('id="fullNoAskUnlockDialog"'));
   assert.ok(desktopUi.includes('id="fullNoAskSlider" type="range" min="0" max="100" value="0" disabled'));
-  assert.match(desktopAppJs, /30-second wait complete\. Slide all the way right/);
+  assert.match(desktopAppJs, /No delay\. Slide all the way right to continue\./);
+  assert.match(desktopUi, /No delay\. Slide all the way right to continue\./);
+  assert.doesNotMatch(desktopMain, /FULL_NO_ASK_WAIT_MS|30-second waiting period/);
   assert.match(remoteApi, /task\.fullComputerAccess && getPermissionMode\(\) === 'no-ask' && !task\.fullComputerNoAskAuthorized/);
   assert.match(remoteApi, /Unknown request field/);
   assert.ok(desktopUi.includes('EXTREMELY DANGEROUS · FULL-COMPUTER ACCESS ACTIVE'));
@@ -309,7 +340,7 @@ test('full-computer access is opt-in and temporary; combining with No-Ask requir
   assert.ok(agentGuide.includes('its path is not exposed in the setup prompt or health response'));
   assert.ok(desktopMain.includes('its path is not exposed in this prompt or health response'));
   assert.match(agentGuide, /reads run without per-file approval/i);
-  assert.match(agentGuide, /30-second lockout, slide-to-unlock, and final native confirmation/i);
+  assert.match(agentGuide, /there is no 30-second waiting period/i);
 });
 
 test('Git and GitHub workbench keeps credentials local and preserves staged-only, root-scoped safety', () => {
