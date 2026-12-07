@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a66">
+  <meta name="description" content="Arena Local v0.1.25 adds exact-text file editing, binary uploads, ngrok URL settings, and a safer persistent Arena context prompt.">
+  <meta property="og:title" content="Updates — Arena Local">
+  <meta property="og:description" content="See what's new in Arena Local v0.1.25: exact-text editing, binary uploads, static ngrok domains, and safer setup context.">
+  <title>Updates // Arena Local</title>
+  <link rel="canonical" href="https://lumifaye.github.io/ArenaAgent2local/changelog.html">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="outer-frame">
+    <div class="top-strip"><div class="site-width top-strip-inner"><span><i class="status-led" aria-hidden="true"></i> ARENA LOCAL / CHANGELOG</span><span class="top-strip-right">SMALLER BUGS. BETTER SIGNAL.</span></div></div>
+    <div class="site-width">
+      <header class="site-header">
+        <a class="brand" href="./" aria-label="Arena Local home"><span class="brand-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-wordmark">ARENA<span>LOCAL</span><small>DESKTOP BRIDGE</small></span></a>
+        <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="primaryNav"><span>MENU</span><b aria-hidden="true">☰</b></button>
+        <nav class="main-nav" id="primaryNav" aria-label="Main navigation">
+          <a href="./features.html">Features</a><a href="./getting-started.html">Get started</a><a href="./safety.html">Safety</a><a href="./faq.html">FAQ</a><a href="./changelog.html" aria-current="page">Updates</a><a class="nav-github" href="./download.html">Download <span aria-hidden="true">↓</span></a>
+        </nav>
+      </header>
+      <main id="main" class="subpage-main">
+        <p class="breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span> Updates</p>
+        <section class="page-hero page-hero-compact" aria-labelledby="page-title">
+          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Safer local edits.<br><span>More connection control.</span></h1><p>Version 0.1.25 adds reviewed text edits and uploads, static ngrok URLs, and safer Arena context handoff.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.25 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.25" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
+          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.25</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.25 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.25</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add exact-text file edits with stale-state checks and binary uploads up to 8 MB with local path, size, and SHA-256 approval previews.</li><li>Allow shell commands longer than the former 2,000-character limit while retaining the bounded JSON body and 30-second command timeout.</li><li>Add rotating/static ngrok URL settings and 0–100 vibecodeness and human-made-lookingness sliders with authorship guidance.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Replace the combined full-computer No-Ask 30-second delay with immediate slide-to-unlock and final native confirmation; keep challenge expiry and local state checks.</li><li>Allow a clearly disclosed Arena built-in web-search fallback when local search is disabled or fails; it does not replace local page scraping.</li><li>Update desktop warnings, the agent guide, FAQ, safety pages, and release checks for the new file actions and permission behavior.</li></ul></div>
+            <div class="change-group"><span class="change-label change-fix">SECURITY</span><ul><li>Save the Arena Bash workspace context text file without the bearer key. The setup prompt requires the key only in bridge Authorization headers and warns that workspace privacy/persistence cannot be verified by Arena Local.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.25 Windows installer">Download v0.1.25 installer <span aria-hidden="true">↓</span></a>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/ArenaLocalBeta.exe" aria-label="Download Arena Local C++ beta executable">Download standalone C++ beta <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.24 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.24</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Install ArenaLocalBeta.exe beside the main Arena Local executable so the C++ beta is easy to find.</li><li>Make the Electron launcher check both the install folder and the existing resources folder; keep Settings open and show useful diagnostics if neither copy exists.</li></ul></div>
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Attach ArenaLocalBeta.exe and its SHA-256 sidecar as separate GitHub Release downloads.</li><li>Keep the Settings handoff as the recommended route so the Electron fallback and theme synchronization remain available.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.24 Windows installer">Download v0.1.24 installer <span aria-hidden="true">↓</span></a>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.24/ArenaLocalBeta.exe" aria-label="Download Arena Local C++ beta executable">Download standalone C++ beta <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.23 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.23</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Introduce a phased native C++ beta for Windows x64, launchable from Electron Settings; Electron remains the fallback.</li><li>Include a native overview, local folder listing, and read-only UTF-8 text previews capped at 256 KiB. The beta does not yet port the remote bridge, approvals, Git/GitHub, web tools, or Roblox Studio MCP.</li><li>Add Violet night, Forest dusk, and Warm amber themes alongside Electric blue and High contrast.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">KEPT SAFE</span><ul><li>Require the remote connection to be stopped and active requests to finish before opening the limited beta.</li><li>Skip common credential files, protected build/cache folders, and Windows reparse points; folder selection inside the beta never changes Electron's remote workspace scope.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.23/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.23 Windows installer">Download v0.1.23 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.22 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.22</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Upgrade cross-spawn to patched 7.1.2, addressing the Windows batch-file command-injection advisory.</li><li>Patch vulnerable builder minimatch consumers to 11.0.10 while keeping legacy glob and file-list consumers on compatible versions.</li><li>Run a clean dependency audit with no known vulnerabilities.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.22/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.22 Windows installer">Download v0.1.22 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.21 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.21</span><small>DEC 01, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Expand Quick controls with connection status and start/cancel actions, setup-prompt and API-URL copy, pause/resume, key rotation, stop, and workspace selection.</li><li>Offer Ask and Read only permission choices, plus shortcuts to connection, approvals, workspace, Git, and Settings.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">KEPT SAFE</span><ul><li>Keep No-Ask and full-computer access in the full interface; existing confirmation flows remain in place for rotating keys and stopping connections.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.21/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.21 Windows installer">Download v0.1.21 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.20 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.20</span><small>DEC 01, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add Reload chat and Reset sign-in controls to the compact quick-controls drawer.</li><li>Clear the embedded chat's persistent sign-in session from this device, then reload the chat.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">PRESERVED</span><ul><li>Keep Open Arena in browser as an optional separate session and retain Restore full interface as a distinct action.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.20/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.20 Windows installer">Download v0.1.20 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.19 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.19</span><small>DEC 01, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Open a compact quick-controls drawer from the full-window chat edge handle, with a separate Restore full interface action and an optional browser shortcut.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">UPDATED</span><ul><li>Use a Firefox-style user agent for embedded Arena chat and sandboxed sign-in popups while keeping their shared persistent session.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.19/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.19 Windows installer">Download v0.1.19 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.18 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.18</span><small>DEC 01, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add a full-window mode for the embedded Arena chat, filling the app area while retracting local controls to a slim rail with a restore chevron.</li><li>Keep native chat view bounds synchronized throughout the transition; return keyboard focus to the chat toggle on restore and announce toggle state accessibly.</li><li>Honor OS and local reduced-motion preferences while preserving embedded Arena sign-in and permission behavior.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.18/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.18 Windows installer">Download v0.1.18 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.17 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.17</span><small>DEC 01, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-tuned">UPDATED</span><ul><li>Remove hostname allowlists from embedded chat navigation, redirects, sign-in popups, and the limited <code>/btw</code> IPC origin check; any credential-free HTTPS host on the default port can now be used.</li><li>Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.17/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.17 Windows installer">Download v0.1.17 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.16 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.16</span><small>DEC 01, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Keep Google sign-in within sandboxed Arena Local windows instead of opening Arena.ai's home page in a separate system-browser session.</li><li>Share the persistent <code>persist:arena-chat</code> session between Google auth popups and the embedded chat, so successful sign-in is available to the chat.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">HARDENED</span><ul><li>Continue restricting auth windows to HTTPS hosts on the app's explicit allowlist; unrelated external navigation remains blocked.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.16/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.16 Windows installer">Download v0.1.16 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.15 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.15</span><small>DEC 01, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Open Arena.ai in your default browser when Google sign-in is requested from the embedded chat.</li><li>Explain that the browser and embedded-chat sessions are separate; complete sign-in and continue chatting in the browser.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">HARDENED</span><ul><li>Route only secure Google sign-in requests to the browser, open the fixed Arena.ai address, and keep other external navigation blocked.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.15/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.15 Windows installer">Download v0.1.15 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.14 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.14</span><small>NOV 28, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Make HTTP <code>202 Accepted</code> unambiguous for Arena task submissions, add a task-status URL and polling hint, and clarify that agents must poll the same task instead of resubmitting it.</li><li>Allow <code>web_scrape</code> to read public Markdown responses while continuing to reject binary and unsupported content types.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Refresh and aggregate Roblox Studio MCP tool lists across up to 64 pages, and instruct Arena to use the complete live tool inventory rather than assume a built-in list.</li><li>Clarify that profile and custom Arena instructions remain in local app settings and must be included in a fresh copied setup prompt for each new conversation.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.14/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.14 Windows installer">Download v0.1.14 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.13 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.13</span><small>NOV 27, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Type <code>/btw</code> and press Enter in the embedded Arena chat composer to open a separate sandboxed window at <code>https://arena.ai/chat/direct?model_a=claude-sonnet-5-5-high</code>. The command is cleared instead of being submitted, and the new window shares the persistent Arena sign-in session.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Prefer Arena Local's <code>web_search</code> and <code>web_scrape</code> actions for local web access. Current setup guidance permits Arena's built-in web search as a clearly disclosed fallback if local search is disabled or fails; it is not a replacement for local page scraping.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.13/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.13 Windows installer">Download v0.1.13 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.12 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.12</span><small>NOV 27, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Open a bottom-left Settings screen for Arena Local profile details, custom Arena instructions, automatic chat loading, appearance preferences, integration toggles, and GitHub-token controls.</li><li>Save profile and global Arena instructions in the local app user-data settings and include them in the generated setup prompt only when the user copies it; the GitHub token remains on the OS-secure-storage path.</li><li>Load the native Arena chat automatically by default, with a local setting to use manual loading instead.</li></ul></div>
+            <div class="change-group"><span class="change-label change-fix">TUNED</span><ul><li>Adjust native chat bounds during document scrolling to track the full DOM frame; runtime scrolling behavior has not yet been smoke-tested.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">APPEARANCE</span><ul><li>Add electric-blue/high-contrast themes, compact layout, and reduced-motion preferences saved locally.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.12/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.12 Windows installer">Download v0.1.12 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.11 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.11</span><small>NOV 27, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Replace the embedded legacy webview with a native Electron WebContentsView sized from the visible chat frame, with main-process bounds clamped to the BrowserWindow content area.</li><li>Allow OAuth's exact initial <code>about:blank</code> popup handoff, then keep popup navigation on the existing HTTPS allowlist in a sandboxed window sharing the persistent Arena session.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.11/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.11 Windows installer">Download v0.1.11 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.10 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.10</span><small>NOV 27, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Resize the embedded Arena guest to match the visible chat frame immediately after Electron attaches it and whenever the frame changes size, preventing the page from getting stuck at the default 300 × 150 viewport.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.10/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.10 Windows installer">Download v0.1.10 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.9 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.9</span><small>NOV 27, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Loading splash screen showing <code>arena local :3</code> with the current boot stage, a live "what the ai is asking to do" list, the files it is touching, and a skip button.</li><li>A pinned control-center banner with the same live ask list and file chips, linked to the approval queue — visible whenever Arena has work in flight or waiting on you.</li><li>Optional embedded arena.ai chat panel ("Chat with Arena") that loads only when opened: sandboxed webview, navigation restricted to Arena and its sign-in providers, with reload, open-in-browser, and reset-sign-in controls and an offline fallback.</li><li>Required explain-then-edit narration in the copied Arena setup prompt and the public agent guide: the agent must explain what it is changing and list the exact files before touching them, and summarize the files it touched when done.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.9/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.9 Windows installer">Download v0.1.9 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.8 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.8</span><small>NOV 27, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Fix a desktop startup crash caused by the control-pause notice being registered under a different key than the renderer used.</li><li>Add a regression check that every desktop app element reference is registered and backed by an element in the desktop HTML.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Show each release's actual publication date and provide a direct Windows installer download for every version listed here.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.8/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.8 Windows installer">Download v0.1.8 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.7 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.7</span><small>NOV 26, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add locally controlled <code>web_search</code> and <code>web_scrape</code> actions, disabled by default and enabled only after native confirmation.</li><li>Search DuckDuckGo and scrape one public HTTPS page into bounded text; web tools remain read-only and send no browser cookies or saved credentials.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">HARDENED</span><ul><li>Resolve and pin public IPv4 addresses, revalidate redirects, and bound response size, output length, request time, concurrency, and request rate.</li><li>Cancel active web requests when disabled and treat search snippets and scraped page text as untrusted data; document query, network-address, and content-sharing privacy implications.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.7/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.7 Windows installer">Download v0.1.7 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.6 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.6</span><small>NOV 26, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Make full-computer remote file access workspace-free: require explicit absolute paths and an absolute shell working directory, while keeping desktop preview and Git on a separately selected local folder.</li><li>Add local Git and Roblox Studio MCP enable/disable controls that block their corresponding local workbenches and remote actions; disabling cancels pending approvals and Studio is disconnected.</li><li>Add locally confirmed GitHub pushes for classic and fine-grained PATs. Review outgoing commits in a native confirmation; no force-push or automatic push occurs.</li><li>Add local pause/resume control that preserves the tunnel URL and pairing key, cancels pending approvals, and returns HTTP 423 for non-health requests while paused; actions already running may finish.</li><li>Document a bounded workflow for transferring only a relevant PNG for visual inspection and deleting the temporary copy afterward.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">HARDENED</span><ul><li>Keep the GitHub PAT out of remotes, Git configuration, and command-line arguments; authenticate through a temporary askpass helper, verify TLS, disable mirror/follow-tags behavior, and push only the reviewed branch commit.</li><li>Redact local Roblox error paths from the remote tool-list response and validate push URLs as credential-free GitHub HTTPS remotes.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.6/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.6 Windows installer">Download v0.1.6 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.5 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.5</span><small>NOV 26, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add a local Git workbench for repository initialization, status, selected-file staging and unstaging, history, staged-diff review, and confirmed local commits.</li><li>Configure repository-local author identity and HTTPS remotes; GitHub account and repository lookup uses a token held by the desktop process and never writes credentials to Git configuration or remote URLs.</li><li>Add a bounded editor for repository-root <code>ARENA.md</code> instructions, treated as untrusted project context.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">HARDENED</span><ul><li>Keep Git operations workspace-root scoped, protect credential paths, suppress configured content filters during status and local staging/commits, and require a complete staged-diff preview plus local approval before commits.</li><li>Never push automatically; commits stay local, with hooks and signing disabled. GitHub lookup is read-only and tokens use OS secure storage when available.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.5/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.5 Windows installer">Download v0.1.5 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.4 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.4</span><small>NOV 26, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add an authenticated Roblox Studio MCP client that launches Studio's built-in server over local stdio and routes discovered tools through the Arena Local bridge.</li><li>Add workspace-root Git status, staged-only diffs, recent commit subjects, and local staged commits with a branch, files, full diff, and message preview for one-time local approval. Commits never push.</li><li>Add process listing that returns executable names and PIDs only, never command-line arguments.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">HARDENED</span><ul><li>Gate mutating and unknown Studio tools through Ask/Read only/No-Ask, with Studio instance IDs required for targeted calls.</li><li>Disable repository-configured clean/process filters during Git status and commit operations; working-tree diffs are unavailable to avoid executing filters. Commit hooks and signing are disabled.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.4/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.4 Windows installer">Download v0.1.4 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.3 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.3</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Prevent legitimate desktop actions from being rejected by a brittle Electron IPC sender-object check; requests now validate the current Arena Local window, its main frame, and the local UI entry point.</li><li>Apply the trusted-window check consistently to every desktop IPC handler while retaining rejection of remote pages and subframes.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Refresh the desktop control center with the website's electric-blue, retro Windows visual style, improved text readability, and responsive layouts.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.3/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.3 Windows installer">Download v0.1.3 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.2 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.2</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Support full-computer access with No-Ask only through an explicit local safety sequence: the exact warning, slide-to-unlock, final native confirmation, and an additional warning before the remote link starts. The former 30-second waiting period has been removed.</li><li>Rotate the pairing key when the combined mode is authorized; expire and invalidate unlock challenges when local access state changes, the workspace changes, or a connection starts.</li><li>Allow full-computer file tools to use absolute paths outside the selected workspace when explicitly enabled, while retaining text and size limits and local Ask/Read only controls.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">HARDENED</span><ul><li>Restrict mode-changing IPC to the trusted local Arena Local window; the remote API rejects permission/scope injection and denies combined-mode tasks without local authorization.</li><li>Use a monotonic clock for the waiting period and reset dangerous access modes when the connection stops, fails, the pairing key rotates, the workspace changes, or the app closes.</li><li>Show prominent combined-mode warnings and identify outside-workspace writes in the desktop review UI.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.2/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.2 Windows installer">Download v0.1.2 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.1 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.1</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-fix">FIXED</span><ul><li>Prevent an in-flight “allow exact action for session” approval from returning after the connection's session approvals are cleared.</li><li>Serialize tunnel start and stop transitions, expose connection progress, support cancelling a connection attempt, and close a late tunnel if the user cancelled during startup.</li><li>Ignore stale file-browser responses so slow earlier folder loads cannot overwrite a newer folder view.</li><li>Correct the empty-folder footer and avoid reporting a workspace change when the folder picker was cancelled.</li></ul></div>
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Filter visible entries in the desktop workspace browser without sending additional file contents anywhere.</li><li>Show the running app version in the desktop window and improved connecting/stopping states.</li><li>Publish dedicated Features, Getting started, Safety &amp; privacy, FAQ, Download, and Updates pages.</li><li>Attach a SHA-256 checksum sidecar to published Windows installers.</li><li>Add release metadata and checksum discovery to the download page.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Improve keyboard, mobile navigation, reduced-motion behavior, live status text, and empty/loading states.</li><li>Expand the setup walkthrough, safety boundary explanations, and the release/download guidance.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.1/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.1 Windows installer">Download v0.1.1 installer <span aria-hidden="true">↓</span></a>
+          </div></article>
+        </section>
+
+        <section class="page-cta"><div><p class="eyebrow">THE PROJECT IS STILL A PROTOTYPE</p><h2>Feedback makes it better.</h2><p>Report reproducible bugs on GitHub, but never include a tunnel URL, bearer key, ngrok token, or private workspace content.</p></div><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/issues" target="_blank" rel="noopener noreferrer">Open an issue <span aria-hidden="true">↗</span></a></section>
+      </main>
+      <footer class="site-footer page-footer"><a class="footer-brand" href="./">ARENA<span>LOCAL</span></a><p>Made for local work. Keep the pairing key private.</p><div><a href="./features.html">Features</a><a href="./getting-started.html">Get started</a><a href="./safety.html">Safety</a><a href="./faq.html">FAQ</a><a href="./agents.md">Agent guide</a><a href="./download.html">Download</a><a href="https://github.com/lumifaye/ArenaAgent2local" target="_blank" rel="noopener noreferrer">Source</a></div><small>© <span id="year">2026</span> Arena Local · An early prototype</small></footer>
+    </div>
+  </div>
+</body>
+</html>
