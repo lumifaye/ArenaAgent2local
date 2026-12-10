@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102a66">
-  <meta name="description" content="Arena Local v0.1.25 adds exact-text file editing, binary uploads, ngrok URL settings, and a safer persistent Arena context prompt.">
+  <meta name="description" content="Arena Local v0.1.26 adds Pinggy.io and Cloudflare Quick Tunnels alongside ngrok, with saved provider choices and clearer setup guidance.">
   <meta property="og:title" content="Updates — Arena Local">
-  <meta property="og:description" content="See what's new in Arena Local v0.1.25: exact-text editing, binary uploads, static ngrok domains, and safer setup context.">
+  <meta property="og:description" content="See what's new in Arena Local v0.1.26: temporary Pinggy.io and Cloudflare Quick Tunnel providers alongside ngrok.">
   <title>Updates // Arena Local</title>
   <link rel="canonical" href="https://lumifaye.github.io/ArenaAgent2local/changelog.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -28,13 +28,16 @@
       <main id="main" class="subpage-main">
         <p class="breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span> Updates</p>
         <section class="page-hero page-hero-compact" aria-labelledby="page-title">
-          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Safer local edits.<br><span>More connection control.</span></h1><p>Version 0.1.25 adds reviewed text edits and uploads, static ngrok URLs, and safer Arena context handoff.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.25 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.25" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
-          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.25</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Temporary tunnels.<br><span>More ways to connect.</span></h1><p>Version 0.1.26 adds Pinggy.io and Cloudflare Quick Tunnels alongside ngrok, with saved provider choices and clearer setup guidance.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.26/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.26 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.26/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.26" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
+          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.26</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
         </section>
 
-        <section class="page-section" aria-label="Unreleased development notes">
-          <article class="changelog-entry"><div class="changelog-marker"><span>UNRELEASED</span><small>IN DEVELOPMENT</small></div><div class="changelog-content">
-            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add Pinggy.io and Cloudflare Tunnel as alternatives to ngrok, using system OpenSSH and Cloudflare Quick Tunnels with temporary HTTPS URLs and no provider account tokens.</li><li>Keep ngrok available with its existing authtoken and rotating/static URL settings; save all provider choices locally.</li><li>Improve provider-specific setup guidance, connection errors, and tests for SSH/Cloudflare process lifecycle, URL validation, startup, cancellation, and shutdown.</li></ul></div>
+        <section class="page-section" aria-label="Version 0.1.26 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.26</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add Pinggy.io and Cloudflare Quick Tunnel as temporary HTTPS providers alongside ngrok. Cloudflare uses <code>cloudflared</code> and a temporary <code>trycloudflare.com</code> hostname; Pinggy uses the system OpenSSH client. Neither temporary provider needs an account login or token.</li><li>Preserve ngrok's authtoken and rotating/static URL preferences while saving the selected provider locally.</li><li>Keep the public tunnel limited to the authenticated loopback task API; the desktop UI remains local.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">TUNED</span><ul><li>Add provider-specific setup guidance, HTTPS-host validation, startup errors, cancellation, unexpected-exit handling, and clean tunnel shutdown.</li><li>Document the Cloudflare Quick Tunnel setup and OpenSSH host-key behavior across the README, in-app setup panel, and website.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.26/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.26 Windows installer">Download v0.1.26 installer <span aria-hidden="true">↓</span></a>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.26/ArenaLocalBeta.exe" aria-label="Download Arena Local C++ beta executable">Download standalone C++ beta <span aria-hidden="true">↓</span></a>
           </div></article>
         </section>
 

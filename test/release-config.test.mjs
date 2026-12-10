@@ -77,6 +77,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.26': 'NOV 25, 2026 UTC',
     '0.1.25': 'NOV 25, 2026 UTC',
     '0.1.24': 'NOV 25, 2026 UTC',
     '0.1.23': 'NOV 25, 2026 UTC',
@@ -126,22 +127,36 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.25 release adds reviewed file actions and aligns package versions', () => {
-  assert.equal(packageJson.version, '0.1.25');
+test('current v0.1.26 release adds Pinggy and Cloudflare Tunnel and aligns package versions', () => {
+  assert.equal(packageJson.version, '0.1.26');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
-  assert.ok(desktopUi.includes('id="appVersion">v0.1.25</span>'));
+  assert.ok(desktopUi.includes('id="appVersion">v0.1.26</span>'));
   assert.ok(releaseWorkflow.includes('npm run build:cpp:win'));
   assert.ok(releaseWorkflow.includes('name: ArenaLocalBeta'));
   assert.ok(releaseWorkflow.includes('release/ArenaLocalBeta.exe.sha256'));
   assert.equal(packageJson.build.win.extraFiles[0].from, 'native/windows/ArenaLocalBeta.exe');
   assert.equal(packageJson.build.win.extraFiles[0].to, 'ArenaLocalBeta.exe');
-  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.25 release notes">');
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.26 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);
   const entry = changelogPage.slice(start, end);
   assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
   assert.doesNotMatch(entry, /UNRELEASED/);
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.26/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.26/ArenaLocalBeta.exe'));
+  assert.ok(entry.includes('Pinggy.io and Cloudflare Quick Tunnel'));
+  assert.ok(entry.includes('temporary <code>trycloudflare.com</code> hostname'));
+  assert.ok(entry.includes('saving the selected provider locally'));
+  assert.ok(entry.includes('authenticated loopback task API'));
+});
+
+test('v0.1.25 changelog entry retains reviewed file actions and static ngrok settings', () => {
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.25 release notes">');
+  assert.notEqual(start, -1);
+  const end = changelogPage.indexOf('</section>', start);
+  const entry = changelogPage.slice(start, end);
+  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
   assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/Arena-Local-Setup.exe'));
   assert.ok(entry.includes('https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.25/ArenaLocalBeta.exe'));
   assert.ok(entry.includes('exact-text file edits with stale-state checks'));
