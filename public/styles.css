@@ -133,6 +133,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .card-heading h2, .section-title-row h2, .inspector-heading h2 { margin: 4px 0 0; color: #dce5eb; font-size: 12px; font-weight: 620; letter-spacing: -.17px; }
 .step-mark { margin-top: 3px; color: #718292; font-size: 7px; font-weight: 750; letter-spacing: .75px; }
 .setup-grid { display: grid; grid-template-columns: 1fr minmax(230px, .9fr); gap: 9px 20px; padding: 14px 0 9px; }
+.provider-select-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(120px,.55fr) minmax(180px,1fr) auto; align-items: end; gap: 8px; }
+.provider-select-row label { color: #94a3af; font-size: 7px; font-weight: 650; }
+.provider-select-row select { width: 100%; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid rgba(145,167,188,.15); border-radius: 6px; color: #dce5eb; background: #0b1118; font-size: 8px; }
+.provider-select-row select:disabled { opacity: .55; cursor: not-allowed; }
+.provider-select-row > button { white-space: nowrap; }
+.provider-settings[hidden] { display: none; }
+.ngrok-provider-settings { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr minmax(230px,.9fr); gap: 8px 20px; }
+.pinggy-provider-settings, .cloudflare-provider-settings { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) minmax(210px,.8fr); align-items: center; gap: 10px 20px; }
+.pinggy-provider-note, .cloudflare-provider-note { margin: 0; color: #748491; font-size: 7px; line-height: 1.6; }
 .setup-copy { display: flex; align-items: flex-start; gap: 9px; }
 .step-number { display: grid; place-items: center; width: 20px; height: 20px; flex: 0 0 20px; border: 1px solid rgba(114,224,179,.18); border-radius: 6px; color: #8bd6b4; background: rgba(114,224,179,.055); font-size: 8px; font-weight: 700; }
 .setup-copy strong { color: #cbd6de; font-size: 9px; font-weight: 630; }
@@ -360,6 +369,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   .hero-art { right: 0; width: 190px; }
   .hero-copy { max-width: calc(100% - 140px); }
   .setup-grid { grid-template-columns: 1fr; }
+  .ngrok-provider-settings, .pinggy-provider-settings, .cloudflare-provider-settings { grid-template-columns: 1fr; }
   .token-entry, .token-status-row { grid-column: 1; margin-left: 29px; }
   .ngrok-url-settings { grid-template-columns: minmax(0,1fr) minmax(0,1fr); margin-left: 29px; }
   .ngrok-url-settings > button { justify-self: start; }
@@ -398,6 +408,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   .hero-art { right: -42px; width: 155px; opacity: .33; }
   .hero-trust { max-width: 300px; line-height: 1.4; }
   .bridge-card { padding-left: 12px; padding-right: 12px; }
+  .provider-select-row { grid-template-columns: minmax(0,1fr) auto; }
+  .provider-select-row label { grid-column: 1 / -1; }
+  .provider-select-row select { grid-column: 1; }
+  .provider-select-row > button { grid-column: 2; }
   .token-entry, .token-status-row, .start-row { margin-left: 0; padding-left: 0; }
   .ngrok-url-settings { grid-template-columns: 1fr; margin-left: 0; }
   .ngrok-url-note { grid-column: 1; }

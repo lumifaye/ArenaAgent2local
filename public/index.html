@@ -84,7 +84,7 @@
           <button class="secondary-button chat-focus-stop chat-focus-action-wide" id="chatFocusStopTunnelBtn" type="button" hidden>Stop connection</button>
           <button class="secondary-button chat-focus-action-wide" id="chatFocusChooseWorkspaceBtn" type="button">Choose workspace folder</button>
         </div>
-        <p class="chat-focus-connection-note" id="chatFocusConnectionNote">Add an ngrok token in the full connection panel to start a remote link.</p>
+        <p class="chat-focus-connection-note" id="chatFocusConnectionNote">Choose ngrok, Pinggy.io, or Cloudflare Tunnel in the full connection panel to start a remote link.</p>
       </section>
 
       <section class="chat-focus-group" aria-label="Permission controls">
@@ -153,7 +153,7 @@
             <div class="hero-copy">
               <div class="hero-kicker"><span>✳</span> PROMPT IN ARENA · WORK LOCALLY</div>
               <h2>Bring Arena<br><span>to your workspace.</span></h2>
-              <p>Keep prompting on Arena.ai. When its Bash tool calls your ngrok link, this desktop app receives a scoped request and applies your local permission rules.</p>
+              <p>Keep prompting on Arena.ai. When its Bash tool calls your selected HTTPS tunnel, this desktop app receives a scoped request and applies your local permission rules.</p>
               <div class="hero-trust"><span class="trust-lock">▣</span><span>No public desktop UI. Only the authenticated task API is tunneled.</span></div>
             </div>
             <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="hero-core"><div class="core-mark"><i></i><i></i><i></i><i></i></div></div><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span><div class="hero-art-caption">YOUR PC <span>↔</span> ARENA BASH</div></div>
@@ -164,24 +164,34 @@
               <div><span class="section-eyebrow">SECURE REMOTE LINK</span><h2 id="bridgeTitle">Connect this computer</h2></div>
               <span class="step-mark" id="bridgeStepMark">01 / SET UP</span>
             </div>
-            <div class="setup-grid" id="ngrokSetup">
-              <div class="setup-copy"><div class="step-number">01</div><div><strong>Add your ngrok authtoken</strong><p>Needed to create your private HTTPS tunnel. It is stored on this device when OS secure storage is available.</p></div></div>
-              <div class="token-entry">
-                <label for="ngrokTokenInput" class="sr-only">ngrok authtoken</label>
-                <input id="ngrokTokenInput" type="password" autocomplete="new-password" placeholder="Paste ngrok authtoken">
-                <button class="secondary-button" id="saveNgrokTokenBtn" type="button">Save token</button>
+            <div class="setup-grid" id="tunnelSetup">
+              <div class="provider-select-row"><label for="tunnelProvider">Tunnel provider</label><select id="tunnelProvider"><option value="ngrok">ngrok</option><option value="pinggy">Pinggy.io</option><option value="cloudflare">Cloudflare Tunnel</option></select><button class="secondary-button" id="saveTunnelSettingsBtn" type="button">Save connection settings</button></div>
+              <div class="provider-settings ngrok-provider-settings" id="ngrokProviderSettings">
+                <div class="setup-copy"><div class="step-number">01</div><div><strong>Connect with ngrok</strong><p>Needs your ngrok authtoken. It is stored on this device when OS secure storage is available.</p></div></div>
+                <div class="token-entry">
+                  <label for="ngrokTokenInput" class="sr-only">ngrok authtoken</label>
+                  <input id="ngrokTokenInput" type="password" autocomplete="new-password" placeholder="Paste ngrok authtoken">
+                  <button class="secondary-button" id="saveNgrokTokenBtn" type="button">Save token</button>
+                </div>
+                <div class="token-status-row"><span class="token-indicator" id="tokenIndicator"></span><span id="ngrokTokenStatus">No ngrok token saved</span><button class="text-button" id="forgetNgrokTokenBtn" type="button" hidden>Forget</button></div>
+                <div class="ngrok-url-settings">
+                  <div class="ngrok-url-mode"><label for="ngrokUrlMode">Tunnel URL mode</label><select id="ngrokUrlMode"><option value="rotating">Rotating ngrok URL</option><option value="static">Static ngrok development URL</option></select></div>
+                  <div class="ngrok-domain-field" id="ngrokDomainField" hidden><label for="ngrokDomainInput">Static ngrok development domain</label><input class="file-filter" id="ngrokDomainInput" type="text" inputmode="url" autocomplete="off" placeholder="your-name.ngrok-free.app"><small>Enter the hostname assigned to your ngrok account only—no https:// or path.</small></div>
+                  <p class="ngrok-url-note" id="ngrokUrlNote">Rotating URLs are generated when you connect. Choose a static domain assigned to your ngrok account to reuse the same hostname.</p>
+                </div>
               </div>
-              <div class="token-status-row"><span class="token-indicator" id="tokenIndicator"></span><span id="ngrokTokenStatus">No ngrok token saved</span><button class="text-button" id="forgetNgrokTokenBtn" type="button" hidden>Forget</button></div>
-              <div class="ngrok-url-settings">
-                <div class="ngrok-url-mode"><label for="ngrokUrlMode">Tunnel URL mode</label><select id="ngrokUrlMode"><option value="rotating">Rotating ngrok URL</option><option value="static">Static ngrok development URL</option></select></div>
-                <div class="ngrok-domain-field" id="ngrokDomainField" hidden><label for="ngrokDomainInput">Static ngrok development domain</label><input class="file-filter" id="ngrokDomainInput" type="text" inputmode="url" autocomplete="off" placeholder="your-name.ngrok-free.app"><small>Enter the hostname assigned to your ngrok account only—no https:// or path.</small></div>
-                <button class="secondary-button" id="saveNgrokUrlSettingsBtn" type="button">Save URL settings</button>
-                <p class="ngrok-url-note" id="ngrokUrlNote">Rotating URLs are generated when you connect. Choose a static domain assigned to your ngrok account to reuse the same hostname.</p>
+              <div class="provider-settings pinggy-provider-settings" id="pinggyProviderSettings" hidden>
+                <div class="setup-copy"><div class="step-number">01</div><div><strong>Connect with Pinggy.io</strong><p>No Pinggy account token is required for a temporary HTTPS URL. Arena Local starts an SSH reverse tunnel through <code>free.pinggy.io:443</code>.</p></div></div>
+                <p class="pinggy-provider-note" id="pinggyProviderNote">Requires OpenSSH Client (<code>ssh</code>) installed and available on PATH. OpenSSH records a first-seen host key with <code>accept-new</code> and refuses a changed key.</p>
+              </div>
+              <div class="provider-settings cloudflare-provider-settings" id="cloudflareProviderSettings" hidden>
+                <div class="setup-copy"><div class="step-number">01</div><div><strong>Connect with Cloudflare Tunnel</strong><p>Uses a temporary Cloudflare Quick Tunnel URL on <code>trycloudflare.com</code>. No Cloudflare account or login is required for a quick tunnel.</p></div></div>
+                <p class="cloudflare-provider-note" id="cloudflareProviderNote">Requires the <code>cloudflared</code> executable installed and available on PATH. The hostname is temporary and changes when you reconnect.</p>
               </div>
               <div class="start-row"><button class="primary-button start-tunnel-button" id="startTunnelBtn" type="button" disabled><span class="start-icon">↗</span><span id="startTunnelLabel">Start remote connection</span></button><button class="secondary-button cancel-tunnel-button" id="cancelTunnelBtn" type="button" hidden>Cancel attempt</button><span class="start-note" id="startNote">The public link is created only when you start it.</span></div>
             </div>
             <div class="live-connection" id="liveConnection" hidden>
-              <div class="live-connection-main"><div class="live-icon"><span></span><span></span><span></span></div><div><strong>Your desktop is reachable</strong><small>HTTPS through ngrok · authenticated task API only</small></div><span class="live-tag" id="connectionLiveTag">LIVE</span></div>
+              <div class="live-connection-main"><div class="live-icon"><span></span><span></span><span></span></div><div><strong>Your desktop is reachable</strong><small id="connectionProviderLabel">HTTPS through the selected provider · authenticated task API only</small></div><span class="live-tag" id="connectionLiveTag">LIVE</span></div>
               <div class="url-row"><span class="url-label">PUBLIC API URL</span><code id="tunnelUrl">—</code><button class="copy-url-button" id="copyUrlBtn" type="button" title="Copy URL">Copy</button></div>
               <div class="pairing-row"><div class="pairing-key-icon">⌑</div><div class="pairing-copy"><strong>Pair with your Arena session</strong><span>Copy and paste a fresh setup prompt at the start of each Arena conversation. It includes a temporary bearer key.</span></div><button class="primary-button copy-prompt-button" id="copyArenaPromptBtn" type="button">Copy Arena setup prompt <span>↗</span></button></div>
               <div class="link-actions"><div class="key-hint"><span class="key-dot"></span> Pairing key ending in <strong id="pairingHint">••••••</strong><button class="text-button" id="rotatePairingBtn" type="button">Rotate key</button></div><div class="link-control-actions"><button class="secondary-button" id="pauseControlBtn" type="button" aria-pressed="false">Pause control</button><button class="danger-text-button" id="stopTunnelBtn" type="button">Stop connection</button></div></div>

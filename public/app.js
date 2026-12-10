@@ -25,9 +25,14 @@ let gitCommitPreview = null;
 let gitLoadSequence = 0;
 let settingsDirty = false;
 let settingsSaving = false;
+let tunnelProviderDraft = null;
+let ngrokUrlModeDraft = null;
+let ngrokDomainDraft = null;
 
 const $ = (selector) => document.querySelector(selector);
 const APPEARANCE_THEMES = new Set(['arena', 'violet', 'forest', 'amber', 'high-contrast']);
+const TUNNEL_PROVIDER_LABELS = Object.freeze({ ngrok: 'ngrok', pinggy: 'Pinggy.io', cloudflare: 'Cloudflare Tunnel' });
+const tunnelProviderLabel = (provider) => TUNNEL_PROVIDER_LABELS[provider] || TUNNEL_PROVIDER_LABELS.ngrok;
 const els = {
   workspaceName: $('#workspaceName'),
   workspacePath: $('#workspacePath'),
@@ -38,8 +43,14 @@ const els = {
   navConnectionDot: $('#navConnectionDot'),
   navApprovalCount: $('#navApprovalCount'),
   bridgeStepMark: $('#bridgeStepMark'),
-  ngrokSetup: $('#ngrokSetup'),
+  tunnelSetup: $('#tunnelSetup'),
+  tunnelProvider: $('#tunnelProvider'),
+  ngrokProviderSettings: $('#ngrokProviderSettings'),
+  pinggyProviderSettings: $('#pinggyProviderSettings'),
+  cloudflareProviderSettings: $('#cloudflareProviderSettings'),
+  saveTunnelSettingsBtn: $('#saveTunnelSettingsBtn'),
   liveConnection: $('#liveConnection'),
+  connectionProviderLabel: $('#connectionProviderLabel'),
   connectionLiveTag: $('#connectionLiveTag'),
   pauseControlBtn: $('#pauseControlBtn'),
   pauseControlNotice: $('#controlPauseNotice'),
@@ -49,7 +60,6 @@ const els = {
   ngrokUrlMode: $('#ngrokUrlMode'),
   ngrokDomainField: $('#ngrokDomainField'),
   ngrokDomainInput: $('#ngrokDomainInput'),
-  saveNgrokUrlSettingsBtn: $('#saveNgrokUrlSettingsBtn'),
   ngrokUrlNote: $('#ngrokUrlNote'),
   tokenIndicator: $('#tokenIndicator'),
   forgetNgrokTokenBtn: $('#forgetNgrokTokenBtn'),
@@ -688,18 +698,29 @@ function updateConnectionPanel() {
   const starting = Boolean(appState?.tunnelStarting);
   const stopping = Boolean(appState?.tunnelStopping);
   const busy = starting || stopping;
-  const configured = Boolean(appState?.ngrokTokenConfigured);
-  const ngrokUrlSettings = appState?.ngrokUrlSettings || { mode: 'rotating', domain: '' };
-  const ngrokUrlMode = ngrokUrlSettings.mode === 'static' ? 'static' : 'rotating';
-  const ngrokDomain = typeof ngrokUrlSettings.domain === 'string' ? ngrokUrlSettings.domain : '';
+  const savedTunnelProvider = Object.hasOwn(TUNNEL_PROVIDER_LABELS, appState?.tunnelProvider) ? appState.tunnelProvider : 'ngrok';
+  const tunnelProvider = tunnelProviderDraft || savedTunnelProvider;
+  const ngrokTokenConfigured = Boolean(appState?.ngrokTokenConfigured);
+  const configured = tunnelProvider !== 'ngrok' || ngrokTokenConfigured;
+  const savedNgrokUrlSettings = appState?.ngrokUrlSettings || { mode: 'rotating', domain: '' };
+  const ngrokUrlMode = (ngrokUrlModeDraft ?? savedNgrokUrlSettings.mode) === 'static' ? 'static' : 'rotating';
+  const ngrokDomainValue = ngrokDomainDraft ?? savedNgrokUrlSettings.domain;
+  const ngrokDomain = typeof ngrokDomainValue === 'string' ? ngrokDomainValue : '';
+  const connectionSettingsDirty = tunnelProvider !== savedTunnelProvider
+    || ngrokUrlMode !== savedNgrokUrlSettings.mode
+    || ngrokDomain !== savedNgrokUrlSettings.domain;
   const quickConnectionState = starting ? 'connecting' : stopping ? 'stopping' : controlPaused ? 'paused' : live ? 'live' : 'disconnected';
   const quickConnectionLabels = { connecting: 'CONNECTING…', stopping: 'STOPPING…', paused: 'PAUSED', live: 'LIVE', disconnected: 'OFFLINE' };
   const quickLinkActive = live && !stopping;
   els.chatFocusConnectionStatus.textContent = quickConnectionLabels[quickConnectionState];
   els.chatFocusConnectionStatus.dataset.state = quickConnectionState;
   els.chatFocusStartTunnelBtn.hidden = live || busy;
-  els.chatFocusStartTunnelBtn.disabled = !configured || busy || live;
-  els.chatFocusStartTunnelBtn.title = configured ? 'Start the authenticated HTTPS link.' : 'Add an ngrok token in the full connection panel first.';
+  els.chatFocusStartTunnelBtn.disabled = !configured || busy || live || connectionSettingsDirty;
+  els.chatFocusStartTunnelBtn.title = connectionSettingsDirty
+    ? 'Save connection settings before starting the link.'
+    : configured
+      ? `Start the authenticated HTTPS link through ${tunnelProviderLabel(tunnelProvider)}.`
+      : 'Add an ngrok authtoken in the full connection panel first.';
   els.chatFocusCancelTunnelBtn.hidden = !starting || stopping;
   els.chatFocusCancelTunnelBtn.disabled = stopping;
   els.chatFocusCopyPromptBtn.hidden = !quickLinkActive;
@@ -722,9 +743,11 @@ function updateConnectionPanel() {
         ? controlPaused
           ? 'New remote requests are blocked until you resume control.'
           : 'Pause blocks new requests; Stop revokes this link.'
-        : configured
-          ? 'Start the HTTPS link only when you need Arena to reach this computer.'
-          : 'Add an ngrok token in the full connection panel to start a remote link.';
+        : connectionSettingsDirty
+          ? 'Save connection settings before starting the remote link.'
+          : configured
+            ? `Start the ${tunnelProviderLabel(tunnelProvider)} HTTPS link only when you need Arena to reach this computer.`
+            : 'Add an ngrok authtoken in the full connection panel to start a remote link.';
   els.connectionPill.classList.toggle('live', live && !controlPaused);
   els.connectionPill.classList.toggle('paused', controlPaused);
   els.connectionPill.classList.toggle('connecting', busy && !live);
@@ -741,21 +764,27 @@ function updateConnectionPanel() {
   els.pauseControlBtn.setAttribute('aria-label', controlPaused ? 'Resume remote control without changing the link or pairing key' : 'Pause remote control without changing the link or pairing key');
   els.pauseControlBtn.disabled = !live || busy || controlPauseBusy;
   els.pauseControlNotice.hidden = !controlPaused;
-  els.bridgeStepMark.textContent = live ? '02 / CONNECTED' : starting ? '02 / CONNECTING' : stopping ? '02 / STOPPING' : configured ? '02 / READY' : '01 / SET UP';
-  els.ngrokSetup.hidden = live;
+  els.bridgeStepMark.textContent = live ? '02 / CONNECTED' : starting ? '02 / CONNECTING' : stopping ? '02 / STOPPING' : connectionSettingsDirty ? '01 / SAVE SETTINGS' : configured ? '02 / READY' : '01 / SET UP';
+  els.tunnelSetup.hidden = live;
   els.liveConnection.hidden = !live;
+  if (document.activeElement !== els.tunnelProvider) els.tunnelProvider.value = tunnelProvider;
+  els.ngrokProviderSettings.hidden = tunnelProvider !== 'ngrok';
+  els.pinggyProviderSettings.hidden = tunnelProvider !== 'pinggy';
+  els.cloudflareProviderSettings.hidden = tunnelProvider !== 'cloudflare';
+  els.tunnelProvider.disabled = busy || live;
+  els.saveTunnelSettingsBtn.disabled = busy || live;
   if (document.activeElement !== els.ngrokUrlMode) els.ngrokUrlMode.value = ngrokUrlMode;
   if (document.activeElement !== els.ngrokDomainInput) els.ngrokDomainInput.value = ngrokDomain;
   els.ngrokDomainField.hidden = els.ngrokUrlMode.value !== 'static';
-  els.ngrokUrlMode.disabled = busy || live;
-  els.ngrokDomainInput.disabled = busy || live;
-  els.saveNgrokUrlSettingsBtn.disabled = busy || live;
+  els.ngrokUrlMode.disabled = busy || live || tunnelProvider !== 'ngrok';
+  els.ngrokDomainInput.disabled = busy || live || tunnelProvider !== 'ngrok';
   els.ngrokUrlNote.textContent = ngrokUrlMode === 'static'
     ? ngrokDomain
       ? `Static hostname selected: https://${ngrokDomain}. ngrok must recognize this domain for your account.`
       : 'Enter the static hostname assigned to your ngrok account.'
     : 'Rotating URLs are generated when you connect. Choose a static domain assigned to your ngrok account to reuse the same hostname.';
-  els.startTunnelBtn.disabled = !configured || busy || live;
+  els.connectionProviderLabel.textContent = `HTTPS through ${tunnelProviderLabel(tunnelProvider)} · authenticated task API only`;
+  els.startTunnelBtn.disabled = !configured || busy || live || connectionSettingsDirty;
   els.startTunnelBtn.setAttribute('aria-busy', String(busy));
   els.startTunnelLabel.textContent = starting
     ? 'Opening secure link…'
@@ -776,22 +805,30 @@ function updateConnectionPanel() {
         ? 'EXTREMELY DANGEROUS: final native confirmation required; full file access and text writes/edits, uploads, and commands without approval.'
         : appState?.fullComputerAccess
           ? 'EXTREMELY DANGEROUS: this link can expose all files your OS account can access.'
-          : 'The public link is created only when you start it.';
+          : connectionSettingsDirty
+            ? 'Save connection settings before starting the remote link.'
+            : tunnelProvider === 'pinggy'
+              ? 'Pinggy.io needs OpenSSH (`ssh`) on PATH; no Pinggy token is required.'
+              : tunnelProvider === 'cloudflare'
+                ? 'Cloudflare Quick Tunnels need cloudflared on PATH; no account login is required.'
+                : !ngrokTokenConfigured
+                ? 'Add and save your ngrok authtoken to use this provider.'
+                : 'The public link is created only when you start it.';
   els.chooseWorkspaceBtn.disabled = live || busy;
   els.chooseWorkspaceBtn.title = live || busy ? 'Stop the remote connection before changing folders.' : 'Choose the local folder Arena may access.';
-  els.ngrokTokenInput.disabled = busy;
-  els.saveNgrokTokenBtn.disabled = busy;
+  els.ngrokTokenInput.disabled = busy || live || tunnelProvider !== 'ngrok';
+  els.saveNgrokTokenBtn.disabled = busy || live || tunnelProvider !== 'ngrok';
   els.tunnelUrl.textContent = appState?.tunnelUrl || '—';
   els.tunnelUrl.title = appState?.tunnelUrl || '';
   els.pairingHint.textContent = configured ? (appState?.pairingTokenHint || '••••••') : '••••••';
-  els.tokenIndicator.classList.toggle('saved', configured);
-  els.ngrokTokenStatus.textContent = !configured
+  els.tokenIndicator.classList.toggle('saved', ngrokTokenConfigured);
+  els.ngrokTokenStatus.textContent = !ngrokTokenConfigured
     ? 'No ngrok token saved'
     : appState.ngrokTokenPersistent
       ? 'ngrok token stored with this computer’s secure storage'
       : 'ngrok token available for this session only';
-  els.forgetNgrokTokenBtn.hidden = !configured;
-  els.ngrokTokenInput.placeholder = configured ? 'Saved token — leave blank to keep' : 'Paste ngrok authtoken';
+  els.forgetNgrokTokenBtn.hidden = !ngrokTokenConfigured;
+  els.ngrokTokenInput.placeholder = ngrokTokenConfigured ? 'Saved token — leave blank to keep' : 'Paste ngrok authtoken';
 }
 
 function updateRobloxMcpPanel() {
@@ -1916,20 +1953,31 @@ async function saveNgrokToken() {
   }
 }
 
-async function saveNgrokUrlSettings() {
-  const button = els.saveNgrokUrlSettingsBtn;
+async function saveTunnelSettings() {
+  const button = els.saveTunnelSettingsBtn;
   button.disabled = true;
   try {
-    const state = await window.arenaLocal.saveNgrokUrlSettings({
-      mode: els.ngrokUrlMode.value,
-      domain: els.ngrokDomainInput.value,
+    const requestedProvider = tunnelProviderDraft || els.tunnelProvider.value;
+    const state = await window.arenaLocal.saveTunnelSettings({
+      provider: requestedProvider,
+      ngrokUrlSettings: {
+        mode: ngrokUrlModeDraft ?? els.ngrokUrlMode.value,
+        domain: ngrokDomainDraft ?? els.ngrokDomainInput.value,
+      },
     });
+    tunnelProviderDraft = null;
+    ngrokUrlModeDraft = null;
+    ngrokDomainDraft = null;
     applyState(state);
-    showToast(state.ngrokUrlSettings?.mode === 'static'
-      ? `Static ngrok development domain saved: ${state.ngrokUrlSettings.domain}`
-      : 'Rotating ngrok URL mode saved.');
+    showToast(state.tunnelProvider === 'pinggy'
+      ? 'Pinggy.io selected. OpenSSH is used for temporary HTTPS tunnels.'
+      : state.tunnelProvider === 'cloudflare'
+        ? 'Cloudflare Tunnel selected. Quick Tunnels use cloudflared and need no account login.'
+        : state.ngrokUrlSettings?.mode === 'static'
+        ? `ngrok static development domain saved: ${state.ngrokUrlSettings.domain}`
+        : 'ngrok rotating URL mode selected.');
   } catch (error) {
-    showToast(error.message || 'Could not save ngrok URL settings.', true);
+    showToast(error.message || 'Could not save tunnel settings.', true);
   } finally {
     button.disabled = Boolean(appState?.tunnelStarting || appState?.tunnelStopping || appState?.tunnelActive);
   }
@@ -2327,14 +2375,24 @@ for (const field of [els.autoLoadArenaChatToggle, els.appearanceTheme, els.compa
 }
 els.settingsDialog.addEventListener('close', scheduleArenaChatBoundsUpdate);
 $('#saveNgrokTokenBtn').addEventListener('click', saveNgrokToken);
+els.tunnelProvider.addEventListener('change', () => {
+  tunnelProviderDraft = els.tunnelProvider.value;
+  updateConnectionPanel();
+});
 els.ngrokUrlMode.addEventListener('change', () => {
+  ngrokUrlModeDraft = els.ngrokUrlMode.value;
   const staticMode = els.ngrokUrlMode.value === 'static';
   els.ngrokDomainField.hidden = !staticMode;
   els.ngrokUrlNote.textContent = staticMode
     ? 'Enter the static hostname assigned to your ngrok account.'
     : 'Rotating URLs are generated when you connect. Choose a static domain assigned to your ngrok account to reuse the same hostname.';
+  updateConnectionPanel();
 });
-els.saveNgrokUrlSettingsBtn.addEventListener('click', saveNgrokUrlSettings);
+els.ngrokDomainInput.addEventListener('input', () => {
+  ngrokDomainDraft = els.ngrokDomainInput.value;
+  updateConnectionPanel();
+});
+els.saveTunnelSettingsBtn.addEventListener('click', saveTunnelSettings);
 $('#startTunnelBtn').addEventListener('click', startTunnel);
 $('#cancelTunnelBtn').addEventListener('click', cancelTunnelStart);
 $('#pauseControlBtn').addEventListener('click', toggleControlPause);

@@ -13,7 +13,10 @@ import { listWorkspace, readWorkspaceFile, resolveWorkspaceRoot } from '../src/w
 import { assertTrustedUiEvent as assertTrustedDesktopUiEvent } from './trusted-ui.mjs';
 import { clampArenaChatBounds } from './arena-chat-bounds.mjs';
 import { formatArenaPersonalizationPrompt, normalizeAppearancePreferences, normalizeArenaPersonalization } from './arena-preferences.mjs';
-import { DEFAULT_NGROK_URL_SETTINGS, normalizeNgrokUrlSettings } from './ngrok-settings.mjs';
+import { normalizeNgrokUrlSettings } from './ngrok-settings.mjs';
+import { normalizeTunnelSettings } from './tunnel-settings.mjs';
+import { startPinggyTunnel } from './pinggy-tunnel.mjs';
+import { startCloudflareTunnel } from './cloudflare-tunnel.mjs';
 import { ARENA_BTW_CHAT_URL, ARENA_CHAT_FIREFOX_USER_AGENT, ARENA_CHAT_PARTITION, ARENA_CHAT_URL, isArenaChatPopupUrlAllowed, isArenaChatUrlAllowed } from './arena-chat.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +46,7 @@ let combinedAccessUnlockChallenge = null;
 let combinedAccessUnlockStarting = false;
 let ngrokAuthtoken = '';
 let savedEncryptedNgrokToken = '';
+let tunnelProvider = 'ngrok';
 let ngrokUrlSettings = normalizeNgrokUrlSettings();
 let githubToken = '';
 let savedEncryptedGithubToken = '';
@@ -50,6 +54,7 @@ let githubLogin = '';
 let pairingToken = createPairingToken();
 let tunnelListener = null;
 let tunnelStartPromise = null;
+let tunnelStartAbortController = null;
 let tunnelStopPromise = null;
 let tunnelGeneration = 0;
 let tunnelUrl = '';
@@ -60,6 +65,12 @@ let lastPendingCount = 0;
 
 function createPairingToken() {
   return crypto.randomBytes(32).toString('base64url');
+}
+
+function tunnelProviderName(provider = tunnelProvider) {
+  if (provider === 'pinggy') return 'Pinggy.io';
+  if (provider === 'cloudflare') return 'Cloudflare Tunnel';
+  return 'ngrok';
 }
 
 function assertTrustedUiEvent(event) {
@@ -119,9 +130,14 @@ async function loadPreferences() {
     if (stored.permissionMode === 'ask' || stored.permissionMode === 'read-only') permissionMode = stored.permissionMode;
     if (typeof stored.encryptedNgrokToken === 'string') savedEncryptedNgrokToken = stored.encryptedNgrokToken;
     try {
-      ngrokUrlSettings = normalizeNgrokUrlSettings(stored.ngrokUrlSettings ?? {});
+      const tunnelSettings = normalizeTunnelSettings(stored.tunnelSettings ?? {
+        provider: stored.tunnelProvider ?? 'ngrok',
+        ngrokUrlSettings: stored.ngrokUrlSettings ?? {},
+      });
+      tunnelProvider = tunnelSettings.provider;
+      ngrokUrlSettings = tunnelSettings.ngrokUrlSettings;
     } catch (error) {
-      console.error(`[arena-local] Ignoring invalid ngrok URL settings: ${error.message}`);
+      console.error(`[arena-local] Ignoring invalid tunnel settings: ${error.message}`);
     }
     if (typeof stored.encryptedGithubToken === 'string') savedEncryptedGithubToken = stored.encryptedGithubToken;
     if (typeof stored.githubLogin === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(stored.githubLogin)) githubLogin = stored.githubLogin;
@@ -172,6 +188,7 @@ async function savePreferences() {
     appearancePreferences,
     permissionMode: permissionMode === 'no-ask' ? 'ask' : permissionMode,
     encryptedNgrokToken: savedEncryptedNgrokToken,
+    tunnelSettings: { provider: tunnelProvider, ngrokUrlSettings },
     ngrokUrlSettings,
     encryptedGithubToken: savedEncryptedGithubToken,
     githubLogin,
@@ -210,6 +227,7 @@ function snapshot() {
     tunnelStarting: Boolean(tunnelStartPromise),
     tunnelStopping: Boolean(tunnelStopPromise),
     tunnelUrl,
+    tunnelProvider,
     controlPaused: Boolean(api?.isControlPaused()),
     ngrokTokenConfigured: Boolean(ngrokAuthtoken),
     ngrokTokenPersistent: Boolean(savedEncryptedNgrokToken),
@@ -248,7 +266,7 @@ function publishState() {
 }
 
 function arenaInstructions() {
-  if (!tunnelUrl) throw new Error('Start the ngrok connection before copying the Arena instructions.');
+  if (!tunnelUrl) throw new Error('Start the remote connection before copying the Arena instructions.');
   const writeWarning = permissionMode === 'no-ask'
     ? fullComputerAccess
       ? 'WARNING: EXTREMELY DANGEROUS FULL-COMPUTER + NO-ASK MODE IS CURRENTLY ACTIVE. File writes, file edits, uploads, Git commits, terminal commands, and mutating or unknown Roblox Studio MCP tools execute immediately without local approval. Roblox tools can run Luau, change open places, and may access local assets or Roblox services; remote file actions require explicit absolute paths and can reach anywhere this OS account can access. This combined mode resets when the user stops the link, rotates the key, changes the local folder, or closes the app; changing the folder returns No-Ask to Ask while full-computer scope remains enabled. Request only actions strictly required by the user and never use destructive commands.'
@@ -345,7 +363,7 @@ async function confirmNoAskMode() {
     type: 'warning',
     title: 'Final confirmation',
     message: 'Enable no-ask mode?',
-    detail: 'This mode remains active only until you stop the ngrok connection, rotate the pairing key, choose a different workspace, or close Arena Local. The app will not pause for individual text writes/edits, binary uploads, Git commits, or shell commands.',
+    detail: 'This mode remains active only until you stop the remote connection, rotate the pairing key, choose a different workspace, or close Arena Local. The app will not pause for individual text writes/edits, binary uploads, Git commits, or shell commands.',
     buttons: ['Keep Ask mode', 'Enable no-ask'],
     defaultId: 0,
     cancelId: 0,
@@ -359,7 +377,7 @@ async function confirmFullComputerAccess() {
     type: 'warning',
     title: 'EXTREMELY DANGEROUS: full-computer access',
     message: 'Arena will be able to request files from anywhere this OS account can access.',
-    detail: 'This removes the selected-workspace boundary and disables file-tool protections for hidden folders, credential filenames, and absolute paths. File contents you request can be sent over the ngrok tunnel to Arena.ai. Writes still follow Ask or Read only mode. Combining with No-Ask requires a separate local warning, slide-to-unlock, and final confirmation. This is not an OS sandbox and does not elevate permissions. Only continue if you trust the connected Arena session and understand the data exposure risk.',
+    detail: 'This removes the selected-workspace boundary and disables file-tool protections for hidden folders, credential filenames, and absolute paths. File contents you request can be sent over the public HTTPS tunnel to Arena.ai. Writes still follow Ask or Read only mode. Combining with No-Ask requires a separate local warning, slide-to-unlock, and final confirmation. This is not an OS sandbox and does not elevate permissions. Only continue if you trust the connected Arena session and understand the data exposure risk.',
     buttons: ['Cancel', 'I understand — continue'],
     defaultId: 0,
     cancelId: 0,
@@ -505,10 +523,11 @@ async function startTunnel() {
     await tunnelStartPromise;
     return snapshot();
   }
-  if (!ngrokAuthtoken) throw new Error('Add your ngrok authtoken first. It stays on this computer.');
+  if (tunnelProvider === 'ngrok' && !ngrokAuthtoken) throw new Error('Add your ngrok authtoken first. It stays on this computer.');
   if (!apiPort) throw new Error('The local bridge is still starting. Try again in a moment.');
 
   const generation = tunnelGeneration;
+  let attemptAbortController = null;
   const attempt = (async () => {
     let listener = null;
     try {
@@ -519,17 +538,25 @@ async function startTunnel() {
         }
       }
       if (generation !== tunnelGeneration || finishingQuit) throw new Error('Connection attempt was cancelled.');
-      const ngrokModule = await import('@ngrok/ngrok');
-      const ngrok = ngrokModule.default || ngrokModule;
-      const ngrokConfig = { addr: `127.0.0.1:${apiPort}`, authtoken: ngrokAuthtoken };
-      if (ngrokUrlSettings.mode === 'static') {
-        if (!ngrokUrlSettings.domain) throw new Error('Enter your static ngrok development domain in the connection settings first.');
-        ngrokConfig.domain = ngrokUrlSettings.domain;
+      if (tunnelProvider === 'pinggy' || tunnelProvider === 'cloudflare') {
+        attemptAbortController = new AbortController();
+        tunnelStartAbortController = attemptAbortController;
+        listener = tunnelProvider === 'pinggy'
+          ? await startPinggyTunnel(apiPort, { signal: attemptAbortController.signal })
+          : await startCloudflareTunnel(apiPort, { signal: attemptAbortController.signal });
+      } else {
+        const ngrokModule = await import('@ngrok/ngrok');
+        const ngrok = ngrokModule.default || ngrokModule;
+        const ngrokConfig = { addr: `127.0.0.1:${apiPort}`, authtoken: ngrokAuthtoken };
+        if (ngrokUrlSettings.mode === 'static') {
+          if (!ngrokUrlSettings.domain) throw new Error('Enter your static ngrok development domain in the connection settings first.');
+          ngrokConfig.domain = ngrokUrlSettings.domain;
+        }
+        listener = await ngrok.forward(ngrokConfig);
       }
-      listener = await ngrok.forward(ngrokConfig);
       const url = listener.url();
       if (!url || !String(url).startsWith('https://')) {
-        throw new Error('ngrok did not provide an HTTPS URL. No remote connection was opened.');
+        throw new Error(`${tunnelProviderName()} did not provide an HTTPS URL. No remote connection was opened.`);
       }
       if (generation !== tunnelGeneration || finishingQuit) {
         await Promise.resolve(listener.close()).catch(() => {});
@@ -538,6 +565,13 @@ async function startTunnel() {
       }
       tunnelListener = listener;
       tunnelUrl = String(url);
+      listener.onExit?.(() => {
+        if (tunnelListener === listener && !tunnelStopPromise) {
+          const providerName = tunnelProviderName();
+          console.error(`[arena-local] ${providerName} tunnel closed unexpectedly.`);
+          void stopTunnel(`The ${providerName} tunnel ended unexpectedly.`);
+        }
+      });
       api.cancelPendingChanges('The remote connection restarted.');
       api.clearApprovedActions();
     } catch (error) {
@@ -546,7 +580,7 @@ async function startTunnel() {
         await Promise.resolve(listener.close()).catch(() => {});
       }
       tunnelUrl = '';
-      throw new Error(error.message || 'Could not start the ngrok tunnel.');
+      throw new Error(error.message || `Could not start the ${tunnelProviderName()} tunnel.`);
     }
   })();
 
@@ -568,6 +602,7 @@ async function startTunnel() {
       tunnelStartPromise = null;
       publishState();
     }
+    if (tunnelStartAbortController === attemptAbortController) tunnelStartAbortController = null;
   }
   return snapshot();
 }
@@ -580,6 +615,8 @@ async function stopTunnel(reason = 'Remote connection stopped on this computer.'
   const stopping = Promise.resolve().then(async () => {
     tunnelGeneration += 1;
     api?.setControlPaused(true);
+    const startAbortController = tunnelStartAbortController;
+    if (startAbortController && !startAbortController.signal.aborted) startAbortController.abort();
     const starting = tunnelStartPromise;
     if (starting) await starting.catch(() => {});
 
@@ -596,7 +633,7 @@ async function stopTunnel(reason = 'Remote connection stopped on this computer.'
     let listenerClosed = !listener;
     if (listener) {
       try { await listener.close(); listenerClosed = true; }
-      catch (error) { console.error(`[arena-local] Could not cleanly close ngrok: ${error.message}`); }
+      catch (error) { console.error(`[arena-local] Could not cleanly close the ${tunnelProviderName()} tunnel: ${error.message}`); }
     }
     if (listenerClosed) api?.setControlPaused(false);
     publishState();
@@ -1039,18 +1076,20 @@ function registerIpcHandlers() {
       ? 'ngrok authtoken stored using this computer’s secure storage.'
       : 'ngrok authtoken is available until the app closes; OS secure storage was unavailable.' };
   });
-  ipcMain.handle('arena:save-ngrok-url-settings', async (event, input) => {
+  ipcMain.handle('arena:save-tunnel-settings', async (event, input) => {
     assertTrustedUiEvent(event);
     if (tunnelListener || tunnelStartPromise || tunnelStopPromise) {
-      throw new Error('Stop the remote connection before changing ngrok URL settings.');
+      throw new Error('Stop the remote connection before changing tunnel settings.');
     }
-    const nextSettings = normalizeNgrokUrlSettings(input);
-    const previousSettings = ngrokUrlSettings;
-    ngrokUrlSettings = nextSettings;
+    const nextSettings = normalizeTunnelSettings(input);
+    const previousSettings = { provider: tunnelProvider, ngrokUrlSettings };
+    tunnelProvider = nextSettings.provider;
+    ngrokUrlSettings = nextSettings.ngrokUrlSettings;
     try {
       await savePreferences();
     } catch (error) {
-      ngrokUrlSettings = previousSettings;
+      tunnelProvider = previousSettings.provider;
+      ngrokUrlSettings = previousSettings.ngrokUrlSettings;
       throw error;
     }
     publishState();

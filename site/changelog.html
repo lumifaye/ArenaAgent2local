@@ -32,6 +32,12 @@
           <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.25</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
         </section>
 
+        <section class="page-section" aria-label="Unreleased development notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>UNRELEASED</span><small>IN DEVELOPMENT</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add Pinggy.io and Cloudflare Tunnel as alternatives to ngrok, using system OpenSSH and Cloudflare Quick Tunnels with temporary HTTPS URLs and no provider account tokens.</li><li>Keep ngrok available with its existing authtoken and rotating/static URL settings; save all provider choices locally.</li><li>Improve provider-specific setup guidance, connection errors, and tests for SSH/Cloudflare process lifecycle, URL validation, startup, cancellation, and shutdown.</li></ul></div>
+          </div></article>
+        </section>
+
         <section class="page-section" aria-label="Version 0.1.25 release notes">
           <article class="changelog-entry"><div class="changelog-marker"><span>0.1.25</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
             <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add exact-text file edits with stale-state checks and binary uploads up to 8 MB with local path, size, and SHA-256 approval previews.</li><li>Allow shell commands longer than the former 2,000-character limit while retaining the bounded JSON body and 30-second command timeout.</li><li>Add rotating/static ngrok URL settings and 0–100 vibecodeness and human-made-lookingness sliders with authorship guidance.</li></ul></div>
