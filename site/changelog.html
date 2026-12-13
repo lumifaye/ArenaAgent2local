@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102a66">
-  <meta name="description" content="Arena Local v0.1.26 adds Pinggy.io and Cloudflare Quick Tunnels alongside ngrok, with saved provider choices and clearer setup guidance.">
+  <meta name="description" content="Arena Local v0.1.27 adds 50 MB uploads, folder and file-management tools, and saved Full-computer and No-Ask defaults with one-time consent.">
   <meta property="og:title" content="Updates — Arena Local">
-  <meta property="og:description" content="See what's new in Arena Local v0.1.26: temporary Pinggy.io and Cloudflare Quick Tunnel providers alongside ngrok.">
+  <meta property="og:description" content="See what's new in Arena Local v0.1.27: larger uploads, file tools, and persistent dangerous-mode defaults with one-time consent.">
   <title>Updates // Arena Local</title>
   <link rel="canonical" href="https://lumifaye.github.io/ArenaAgent2local/changelog.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -28,8 +28,17 @@
       <main id="main" class="subpage-main">
         <p class="breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span> Updates</p>
         <section class="page-hero page-hero-compact" aria-labelledby="page-title">
-          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Temporary tunnels.<br><span>More ways to connect.</span></h1><p>Version 0.1.26 adds Pinggy.io and Cloudflare Quick Tunnels alongside ngrok, with saved provider choices and clearer setup guidance.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.26/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.26 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.26/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.26" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
-          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.26</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Larger uploads.<br><span>More file control.</span></h1><p>Version 0.1.27 raises uploads to 50 MB, adds folder and file-management tools, and introduces saved Full-computer and No-Ask defaults after one-time consent.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.27/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.27 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.27/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.27" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
+          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.27</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.27 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.27</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Raise per-file <code>upload_file</code> capacity from 8 MB to 50 MB; the bridge accepts the larger upload body and preserves local size/checksum approval previews.</li><li>Add <code>create_folder</code>, <code>copy_file</code>, <code>move_file</code>, and <code>rename_file</code> actions. File operations are limited to regular files, show source/destination previews and SHA-256, recheck state before approval execution, and never overwrite a destination; rename stays in the same folder.</li><li>Add Settings defaults for Full-computer access and No-Ask. Both are off by default; first-time consent displays ten prominent native warnings, then saved choices activate automatically on later app starts and connections without repeating that sequence. Combining a No-Ask-only default with session-only Full-computer access still requires the local slide-to-unlock; save both defaults for automatic combined activation.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">SAFETY</span><ul><li>Keep dangerous defaults local to Arena Local settings, separate from the Arena prompt and remote task API; changing them requires the remote connection stopped and active requests finished.</li><li>Require one-time approval for folder and file-path operations in Ask mode, prevent session approvals for these one-shot actions, and require explicit absolute source/destination paths in full-computer mode.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.27/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.27 Windows installer">Download v0.1.27 installer <span aria-hidden="true">↓</span></a>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.27/ArenaLocalBeta.exe" aria-label="Download Arena Local C++ beta executable">Download standalone C++ beta <span aria-hidden="true">↓</span></a>
+          </div></article>
         </section>
 
         <section class="page-section" aria-label="Version 0.1.26 release notes">

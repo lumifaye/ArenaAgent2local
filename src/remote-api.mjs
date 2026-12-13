@@ -8,6 +8,8 @@ import {
   executeReadTool,
   MAX_UPLOAD_FILE_BYTES,
   prepareWorkspaceEdit,
+  previewWorkspaceFileOperation,
+  previewWorkspaceFolder,
   previewWorkspaceUpload,
   previewWorkspaceWrite,
   writeWorkspaceUpload,
@@ -36,10 +38,11 @@ const MAX_ROBLOX_STUDIO_ID_LENGTH = 512;
 const ROBLOX_STUDIO_DISCOVERY_TOOL = 'list_roblox_studios';
 const CONTROL_PAUSED_MESSAGE = 'Remote control is paused on this computer. The link and pairing key are unchanged; only health checks are available until the user resumes control locally.';
 const ACTIONS = new Set([
-  'list_files', 'read_file', 'search_text', 'write_file', 'edit_file', 'upload_file', 'run_command', 'roblox_tool',
+  'list_files', 'read_file', 'search_text', 'write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file', 'run_command', 'roblox_tool',
   'git_status', 'git_diff', 'git_log', 'git_commit', 'list_processes', 'web_search', 'web_scrape',
 ]);
 const GIT_ACTIONS = new Set(['git_status', 'git_diff', 'git_log', 'git_commit']);
+const ONE_SHOT_FILE_ACTIONS = new Set(['create_folder', 'copy_file', 'move_file', 'rename_file']);
 const WEB_ACTIONS = new Set(['web_search', 'web_scrape']);
 const REQUEST_ID_PATTERN = /^[a-zA-Z0-9._:-]{8,100}$/;
 
@@ -160,16 +163,29 @@ function validateTaskBody(body, bodyBytes = MAX_BODY_BYTES) {
       args = { path: boundedString(input.path, 'path', 1_000), edits };
       break;
     }
+    case 'create_folder':
+      allowedKeys = ['path'];
+      args = { path: boundedString(input.path, 'path', 1_000) };
+      break;
+    case 'copy_file':
+    case 'move_file':
+    case 'rename_file':
+      allowedKeys = ['sourcePath', 'destinationPath'];
+      args = {
+        sourcePath: boundedString(input.sourcePath, 'sourcePath', 1_000),
+        destinationPath: boundedString(input.destinationPath, 'destinationPath', 1_000),
+      };
+      break;
     case 'upload_file': {
       allowedKeys = ['path', 'contentBase64'];
       const contentBase64 = input.contentBase64;
       const maxBase64Chars = Math.ceil(MAX_UPLOAD_FILE_BYTES / 3) * 4;
       if (typeof contentBase64 !== 'string' || contentBase64.length > maxBase64Chars) {
-        throw new HttpError(413, 'contentBase64 must encode a file of 8 MB or less.');
+        throw new HttpError(413, 'contentBase64 must encode a file of 50 MB or less.');
       }
       const content = Buffer.from(contentBase64, 'base64');
       if (content.byteLength > MAX_UPLOAD_FILE_BYTES || content.toString('base64') !== contentBase64) {
-        throw new HttpError(400, 'contentBase64 must be canonical standard Base64 encoding for a file of 8 MB or less.');
+        throw new HttpError(400, 'contentBase64 must be canonical standard Base64 encoding for a file of 50 MB or less.');
       }
       args = { path: boundedString(input.path, 'path', 1_000), contentBase64 };
       break;
@@ -251,6 +267,11 @@ function safeDesktopTask(task) {
     bytes: task.uploadContent?.byteLength ?? 0,
     sha256: task.uploadSha256 || null,
   };
+  else if (task.action === 'create_folder') args = { path: task.args.path };
+  else if (['copy_file', 'move_file', 'rename_file'].includes(task.action)) args = {
+    sourcePath: task.args.sourcePath,
+    destinationPath: task.args.destinationPath,
+  };
   return {
     taskId: task.taskId,
     requestId: task.requestId,
@@ -280,6 +301,10 @@ function summarizeResult(action, result) {
   if (action === 'write_file') return `Wrote ${result.bytes ?? 0} bytes to ${result.path}.`;
   if (action === 'edit_file') return `Applied exact-text edits to ${result.path}; wrote ${result.bytes ?? 0} bytes.`;
   if (action === 'upload_file') return `Uploaded ${result.bytes ?? 0} bytes to ${result.path} (SHA-256 ${result.sha256 || 'unavailable'}).`;
+  if (action === 'create_folder') return `Created folder ${result.path}.`;
+  if (action === 'copy_file') return `Copied ${result.bytes ?? 0} bytes from ${result.sourcePath} to ${result.destinationPath}.`;
+  if (action === 'move_file') return `Moved ${result.bytes ?? 0} bytes from ${result.sourcePath} to ${result.destinationPath}.`;
+  if (action === 'rename_file') return `Renamed ${result.sourcePath} to ${result.destinationPath}.`;
   if (action === 'run_command') return `Command exited with ${result.exitCode ?? 'an error'}${result.timedOut ? ' (timed out)' : ''}.`;
   if (action === 'git_status') return `${result.count ?? 0} safe change(s) on ${result.branch || 'the current branch'}${result.omittedProtectedCount ? ` · ${result.omittedProtectedCount} protected path(s) hidden` : ''}.`;
   if (action === 'git_diff') return `${result.fileCount ?? 0} changed file(s) in the staged diff${result.omittedProtectedCount ? ` · ${result.omittedProtectedCount} protected path(s) hidden` : ''}${result.truncated ? ' · output truncated' : ''}.`;
@@ -604,6 +629,9 @@ export function createRemoteApi({
     if (task.action === 'git_commit' && decision === 'approve_session') {
       throw new Error('Git commits must be approved one at a time because staged changes can change between requests.');
     }
+    if (ONE_SHOT_FILE_ACTIONS.has(task.action) && decision === 'approve_session') {
+      throw new Error('Folder and file path operations must be approved one operation at a time.');
+    }
     clearApprovalTimeout(task);
     if (decision === 'deny') {
       denyTask(task, 'Denied by the user on this computer.');
@@ -621,7 +649,9 @@ export function createRemoteApi({
         ? { exists: true, before: task.preview.before }
         : task.action === 'upload_file' && task.preview
           ? task.preview.expectedWriteState
-          : null;
+          : ONE_SHOT_FILE_ACTIONS.has(task.action) && task.preview
+            ? task.preview.expectedWriteState
+            : null;
     const expectedGitCommitFingerprint = task.action === 'git_commit' ? task.preview?.fingerprint || null : null;
     task.preview = null;
     setStatus(task, 'running', { message: undefined });
@@ -650,9 +680,13 @@ export function createRemoteApi({
       throw new HttpError(503, 'Public web tools are disabled locally in Arena Local.');
     }
     const remoteWorkspaceRoot = getWorkspaceRoot();
-    if (getFullComputerAccess() && !remoteWorkspaceRoot && ['list_files', 'read_file', 'search_text', 'write_file', 'edit_file', 'upload_file'].includes(request.action)
-      && !path.isAbsolute(request.args.path || '')) {
-      throw new HttpError(400, 'Full-computer mode has no selected workspace; file actions require an explicit absolute path.');
+    const fileActionPaths = ['copy_file', 'move_file', 'rename_file'].includes(request.action)
+      ? [request.args.sourcePath, request.args.destinationPath]
+      : ['list_files', 'read_file', 'search_text', 'write_file', 'edit_file', 'upload_file', 'create_folder'].includes(request.action)
+        ? [request.args.path]
+        : [];
+    if (getFullComputerAccess() && !remoteWorkspaceRoot && fileActionPaths.some((filePath) => !path.isAbsolute(filePath || ''))) {
+      throw new HttpError(400, 'Full-computer mode has no selected workspace; file actions require explicit absolute paths.');
     }
     if (request.action === 'run_command') {
       if (!remoteWorkspaceRoot && getFullComputerAccess() && !path.isAbsolute(request.args.cwd || '')) {
@@ -767,7 +801,7 @@ export function createRemoteApi({
 
     const wasApprovedForSession = approvedActions.has(task.fingerprint);
     const approvedState = approvedActions.get(task.fingerprint);
-    if (wasApprovedForSession && !['write_file', 'edit_file', 'upload_file', 'git_commit'].includes(task.action)) {
+    if (wasApprovedForSession && !['write_file', 'edit_file', 'upload_file', 'git_commit', ...ONE_SHOT_FILE_ACTIONS].includes(task.action)) {
       setStatus(task, 'running', { message: undefined });
       void executeTask(task);
       return task;
@@ -816,6 +850,31 @@ export function createRemoteApi({
       } catch (error) {
         if (task.status !== 'preparing') return task;
         setStatus(task, 'error', { error: error.message || 'Could not prepare a safe upload preview.', resultSummary: error.message || 'Could not prepare a safe upload preview.' });
+        return task;
+      }
+    }
+    if (task.action === 'create_folder') {
+      try {
+        task.preview = await previewWorkspaceFolder(getWorkspaceRoot(), task.args.path, {
+          fullComputerAccess: task.fullComputerAccess,
+        });
+        if (task.status !== 'preparing') return task;
+      } catch (error) {
+        if (task.status !== 'preparing') return task;
+        setStatus(task, 'error', { error: error.message || 'Could not prepare a safe folder-creation preview.', resultSummary: error.message || 'Could not prepare a safe folder-creation preview.' });
+        return task;
+      }
+    }
+    if (['copy_file', 'move_file', 'rename_file'].includes(task.action)) {
+      try {
+        const operation = task.action.replace('_file', '');
+        task.preview = await previewWorkspaceFileOperation(getWorkspaceRoot(), operation, task.args, {
+          fullComputerAccess: task.fullComputerAccess,
+        });
+        if (task.status !== 'preparing') return task;
+      } catch (error) {
+        if (task.status !== 'preparing') return task;
+        setStatus(task, 'error', { error: error.message || 'Could not prepare a safe file-operation preview.', resultSummary: error.message || 'Could not prepare a safe file-operation preview.' });
         return task;
       }
     }

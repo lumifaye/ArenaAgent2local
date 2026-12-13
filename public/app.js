@@ -79,6 +79,10 @@ const els = {
   openSettingsBtn: $('#openSettingsBtn'),
   settingsDialog: $('#settingsDialog'),
   closeSettingsBtn: $('#closeSettingsBtn'),
+  fullComputerDefaultToggle: $('#fullComputerDefaultToggle'),
+  noAskDefaultToggle: $('#noAskDefaultToggle'),
+  dangerousDefaultsStatus: $('#dangerousDefaultsStatus'),
+  dangerousDefaultsWarnings: $('#dangerousDefaultsWarnings'),
   arenaProfileName: $('#arenaProfileName'),
   arenaProfilePronouns: $('#arenaProfilePronouns'),
   arenaProfileAboutMe: $('#arenaProfileAboutMe'),
@@ -560,6 +564,33 @@ function syncSettingsForm(state) {
       : activeRequests
         ? 'Wait for active Arena requests to finish before opening the limited beta.'
         : 'Windows x64 beta; the full Electron app stays available as your fallback.';
+  const dangerousModeDefaults = state?.dangerousModeDefaults || {};
+  const dangerousDefaultsLocked = remoteConnected || activeRequests;
+  els.fullComputerDefaultToggle.disabled = dangerousDefaultsLocked;
+  els.noAskDefaultToggle.disabled = dangerousDefaultsLocked;
+  const dangerousWarnings = Array.isArray(state?.dangerousModeDefaultWarnings) ? state.dangerousModeDefaultWarnings : [];
+  els.dangerousDefaultsWarnings.replaceChildren(...dangerousWarnings.map((warning) => {
+    const item = document.createElement('li');
+    item.append(makeElement('strong', '', warning.title || 'Safety warning'));
+    if (warning.detail) item.append(makeElement('p', '', warning.detail));
+    return item;
+  }));
+  const anyDangerousDefault = dangerousModeDefaults.fullComputerAccessDefault === true || dangerousModeDefaults.noAskModeDefault === true;
+  const selectedDefaultsActive = (!dangerousModeDefaults.fullComputerAccessDefault || state?.fullComputerAccess === true)
+    && (!dangerousModeDefaults.noAskModeDefault || state?.permissionMode === 'no-ask');
+  const savedNoAskNeedsCombinedUnlock = dangerousModeDefaults.noAskModeDefault === true
+    && dangerousModeDefaults.fullComputerAccessDefault !== true
+    && state?.fullComputerAccess === true
+    && state?.permissionMode !== 'no-ask';
+  els.dangerousDefaultsStatus.textContent = !state?.dangerousModeDefaultsConfigured
+    ? 'No one-time consent is saved. Enabling either default will open the complete ten-warning native confirmation sequence.'
+    : anyDangerousDefault
+      ? savedNoAskNeedsCombinedUnlock
+        ? 'No-Ask is saved, but this session has Full-computer access only. Select No-Ask locally and complete the slide-to-unlock before connecting, or save both defaults to enable the combined mode automatically.'
+        : selectedDefaultsActive
+          ? 'One-time consent is saved. Selected modes are active now and will automatically return at app startup and before each new connection without another warning.'
+          : 'One-time consent is saved. Selected modes are off for this stopped session and will automatically return at app startup and before the next connection without another warning.'
+      : 'One-time consent is saved, but both defaults are off. No dangerous mode will auto-enable unless selected here.';
   if (settingsDirty) return;
   const profile = state?.arenaPersonalization || {};
   const appearance = state?.appearancePreferences || {};
@@ -572,10 +603,12 @@ function syncSettingsForm(state) {
   els.arenaHumanMadeLookingness.value = String(Number.isInteger(profile.humanMadeLookingness) ? profile.humanMadeLookingness : 50);
   els.arenaHumanMadeLookingnessValue.textContent = `${els.arenaHumanMadeLookingness.value} / 100`;
   els.autoLoadArenaChatToggle.checked = state?.arenaChatAutoLoad !== false;
+  els.fullComputerDefaultToggle.checked = dangerousModeDefaults.fullComputerAccessDefault === true;
+  els.noAskDefaultToggle.checked = dangerousModeDefaults.noAskModeDefault === true;
   els.appearanceTheme.value = APPEARANCE_THEMES.has(appearance.theme) ? appearance.theme : 'arena';
   els.compactLayoutToggle.checked = appearance.compactLayout === true;
   els.reduceMotionToggle.checked = appearance.reduceMotion === true;
-  els.settingsSaveStatus.textContent = 'Profile, chat, and appearance save when you press Save. Integration and token controls save separately.';
+  els.settingsSaveStatus.textContent = 'Profile, chat, appearance, and dangerous-mode defaults save when you press Save. Integrations and tokens save separately.';
 }
 
 function markSettingsDirty() {
@@ -604,11 +637,20 @@ async function saveArenaSettings() {
         compactLayout: els.compactLayoutToggle.checked,
         reduceMotion: els.reduceMotionToggle.checked,
       },
+      dangerousModeDefaults: {
+        fullComputerAccessDefault: els.fullComputerDefaultToggle.checked,
+        noAskModeDefault: els.noAskDefaultToggle.checked,
+      },
     });
     settingsDirty = false;
     applyState(state);
-    els.settingsSaveStatus.textContent = 'Saved on this computer.';
-    showToast('Settings saved locally.');
+    if (state.dangerousModeDefaultsConsentCancelled) {
+      els.settingsSaveStatus.textContent = 'Other settings were saved. Dangerous defaults stayed off because the warning sequence was cancelled.';
+      showToast('Dangerous defaults were not enabled. Other settings were saved.', true);
+    } else {
+      els.settingsSaveStatus.textContent = 'Saved on this computer.';
+      showToast('Settings saved locally.');
+    }
     if (state.arenaChatAutoLoad && !arenaChatCreated) void loadArenaChat();
   } catch (error) {
     els.settingsSaveStatus.textContent = error.message || 'Could not save settings.';
@@ -677,13 +719,13 @@ function applyState(state) {
     void loadGitDashboard();
   }
 
-  const writeSignature = (state.tasks || []).filter((task) => ['write_file', 'edit_file', 'upload_file'].includes(task.action) && task.status === 'completed').map((task) => task.taskId).join('|');
+  const writeSignature = (state.tasks || []).filter((task) => ['write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file'].includes(task.action) && task.status === 'completed').map((task) => task.taskId).join('|');
   if (writeSignature !== lastCompletedWrites) {
     lastCompletedWrites = writeSignature;
     if (writeSignature) loadFiles(browserPath);
   }
   const gitMutationSignature = (state.tasks || [])
-    .filter((task) => ['write_file', 'edit_file', 'upload_file', 'git_commit', 'run_command'].includes(task.action) && task.status === 'completed')
+    .filter((task) => ['write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file', 'git_commit', 'run_command'].includes(task.action) && task.status === 'completed')
     .map((task) => task.taskId).join('|');
   if (gitMutationSignature !== lastCompletedGitMutations) {
     lastCompletedGitMutations = gitMutationSignature;
@@ -802,7 +844,7 @@ function updateConnectionPanel() {
     : stopping
       ? 'Closing the temporary link…'
       : appState?.fullComputerAccess && appState?.permissionMode === 'no-ask'
-        ? 'EXTREMELY DANGEROUS: final native confirmation required; full file access and text writes/edits, uploads, and commands without approval.'
+        ? 'EXTREMELY DANGEROUS: full-computer access exposes files through explicit paths; writes/edits, uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Studio tools run without per-action approval. Session-only combined mode may require local confirmation.'
         : appState?.fullComputerAccess
           ? 'EXTREMELY DANGEROUS: this link can expose all files your OS account can access.'
           : connectionSettingsDirty
@@ -1484,8 +1526,8 @@ function updateScopePanel() {
     ? controlPaused
       ? 'Remote control is paused. No remote workspace is selected; explicit absolute paths remain required after resuming. A separate local folder is needed for desktop preview and Git.'
       : noAsk
-        ? 'EXTREMELY DANGEROUS: every remote file action needs an explicit absolute path; reads may expose private files and credentials. Text writes/edits, uploads, and shell commands run without approval. Git and desktop preview require a separately selected local folder. Stop the link to disable both modes and rotate the key.'
-        : 'EXTREMELY DANGEROUS: remote file actions require explicit absolute paths and may expose private files or credentials. Ask mode requires local approval for text writes/edits, uploads, Git commits, and mutating Studio tools. Git and desktop preview need a separate local folder selection. No-Ask requires a local slide-to-unlock and final native confirmation.'
+        ? 'EXTREMELY DANGEROUS: every remote file action needs an explicit absolute path; reads may expose private files and credentials. Text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Studio tools run without per-action approval. Git and desktop preview require a separately selected local folder. Stop the link to disable both modes and rotate the key.'
+        : 'EXTREMELY DANGEROUS: remote file actions require explicit absolute paths and may expose private files or credentials. Ask mode requires local approval for text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Studio tools. Git and desktop preview need a separate local folder selection. No-Ask requires a local slide-to-unlock and final native confirmation.'
     : noAsk
       ? 'EXTREMELY DANGEROUS. Switch to Ask or Read only before enabling full-computer access.'
       : 'EXTREMELY DANGEROUS. Two native warnings required. Must be enabled while disconnected; resets when the link stops. Full-computer mode selects no remote workspace; choose a separate local folder for preview/Git. Combining with No-Ask requires a separate local slide-to-unlock and final confirmation.';
@@ -1495,8 +1537,8 @@ function updateScopePanel() {
   els.fullComputerAccessBannerCopy.textContent = controlPaused
     ? 'Remote control is paused. Full-computer scope remains configured but no new remote requests are accepted; only health checks work. Actions already running may finish.'
     : noAsk
-      ? 'Full-computer access is combined with No-Ask: every remote file request needs an explicit absolute path, and reads can expose private files and credentials to Arena.ai. Text writes/edits, binary uploads, Git commits, shell commands, and mutating Studio tools run without per-action approval. Git and preview use a separate local workspace; GitHub push still requires local review and native confirmation. Stop the link to disable this mode and rotate the pairing key.'
-      : 'Remote file tools have no selected workspace and require explicit absolute paths; they can reach private and credential files, and requested contents can be sent to Arena.ai. Text writes/edits, uploads, and Studio tools follow the selected permission mode. Git and desktop preview require a separately selected local folder/repository. Stop the remote link to disable full-computer access and rotate the pairing key.';
+      ? 'Full-computer access is combined with No-Ask: every remote file request needs an explicit absolute path, and reads can expose private files and credentials to Arena.ai. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Studio tools run without per-action approval. Git and preview use a separate local workspace; GitHub push still requires local review and native confirmation. Stop the link to disable this mode and rotate the pairing key.'
+      : 'Remote file tools have no selected workspace and require explicit absolute paths; they can reach private and credential files, and requested contents can be sent to Arena.ai. Text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, shell commands, and Studio tools follow the selected permission mode. Git and desktop preview require a separately selected local folder/repository. Stop the remote link to disable full-computer access and rotate the pairing key.';
   els.fullComputerAccessBanner.hidden = !fullComputerAccess;
   els.readRule.textContent = controlPaused ? 'PAUSED' : 'ALLOW';
   els.readRule.classList.toggle('paused-state', controlPaused);
@@ -1526,37 +1568,37 @@ function updatePermissionCopy() {
     ? 'Remote control is paused. The link and pairing key remain active, but new remote requests are blocked until you resume locally.'
     : fullComputerAccess
     ? noAsk
-      ? 'EXTREMELY DANGEROUS: remote file requests require absolute paths and can read anywhere; text writes/edits, uploads, and commands run without approval. Git needs a separately selected repository.'
-      : 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths and may expose private files. Text writes/edits, uploads, Git commits, and Studio changes follow your permission mode; Git needs a separate local repository.'
+      ? 'EXTREMELY DANGEROUS: remote file requests require absolute paths and can read anywhere; text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Studio tools run without approval. Git needs a separately selected repository.'
+      : 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths and may expose private files. Text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, shell commands, and Studio changes follow your permission mode; Git needs a separate local repository.'
     : noAsk
-      ? 'VERY DANGEROUS: Arena can write/edit text files, upload binary files, commit staged Git changes, run shell commands, and change Roblox Studio without approval.'
+      ? 'VERY DANGEROUS: Arena can write/edit text files, upload binary files, create folders, copy/move/rename files, commit staged Git changes, run shell commands, and change Roblox Studio without approval.'
       : readOnly
-        ? 'File reads, Git inspection, process names/PIDs, locally enabled Web tools, and known read-only Studio tools are available. Text writes/edits, uploads, Git commits, commands, and other Studio tools are blocked.'
-        : 'Arena can only request scoped actions. Text writes/edits, binary uploads, Git commits, shell commands, and changing Roblox Studio tools wait for you here. Web search and scraping are read-only and require local enablement.';
+        ? 'File reads, Git inspection, process names/PIDs, locally enabled Web tools, and known read-only Studio tools are available. Text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, commands, and other Studio tools are blocked.'
+        : 'Arena can only request scoped actions. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and changing Roblox Studio tools wait for you here. Web search and scraping are read-only and require local enablement.';
   els.bridgeDisclaimerCopy.textContent = controlPaused
     ? 'Remote control is paused locally. Only health checks work; pending approvals were cancelled. Actions already running may finish. The link and pairing key are unchanged.'
     : fullComputerAccess
       ? noAsk
-        ? 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths; text writes/edits, binary uploads, Git commits, shell commands, and mutating Studio tools run without approval. Private data may be sent to Arena.ai. Git/preview need a separate local folder; GitHub push remains a separate local confirmation.'
-        : 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths and may read private or credential files; requested contents are sent to Arena.ai. Text writes/edits, uploads, and Studio tools follow your permission mode; Git/preview require a separate local folder.'
+        ? 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths; text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Studio tools run without per-action approval. Private data may be sent to Arena.ai. Git/preview need a separate local folder; GitHub push remains a separate local confirmation.'
+        : 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths and may read private or credential files; requested contents are sent to Arena.ai. Text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, shell commands, and Studio tools follow your permission mode; Git/preview require a separate local folder.'
       : noAsk
-      ? 'VERY DANGEROUS: text writes/edits, binary uploads, Git commits, shell commands, and mutating Roblox Studio tools execute immediately without desktop approval. Web search/scrape remain read-only and require the separate local Web tools toggle. Stop the link, rotate the key, or switch to Ask or Read only to disable this mode.'
+      ? 'VERY DANGEROUS: text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Roblox Studio tools execute immediately without desktop approval. Web search/scrape remain read-only and require the separate local Web tools toggle. Stop the link, rotate the key, or switch to Ask or Read only to disable this mode.'
       : readOnly
-        ? 'The bearer key lets Arena read files in this workspace. Text writes/edits, binary uploads, Git commits, shell commands, and mutating Roblox Studio tools are blocked in Read only mode. Web tools remain local-toggle-only.'
-        : 'The bearer key lets Arena read files in this workspace. Text writes/edits, binary uploads, Git commits, commands, and mutating Roblox Studio tools pause for desktop approval unless you enable VERY DANGEROUS no-ask mode. Web queries and scraped text can be sent outside this computer only after locally enabling Web tools.';
+        ? 'The bearer key lets Arena read files in this workspace. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Roblox Studio tools are blocked in Read only mode. Web tools remain local-toggle-only.'
+        : 'The bearer key lets Arena read files in this workspace. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, commands, and mutating Roblox Studio tools pause for desktop approval unless you enable VERY DANGEROUS no-ask mode. Web queries and scraped text can be sent outside this computer only after locally enabling Web tools.';
   els.permissionDescription.textContent = controlPaused
     ? 'Remote control is paused; only health checks are accepted. Your selected permission mode applies again when you resume.'
     : fullComputerAccess
     ? noAsk
-      ? 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths; text writes/edits, uploads, Git commits, commands, and mutating Studio tools run without approval. Git and preview require a separate local repository; GitHub push remains local-only and confirmed.'
+      ? 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths; text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, commands, and mutating Studio tools run without per-action approval. Git and preview require a separate local repository; GitHub push remains local-only and confirmed.'
       : readOnly
-        ? 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths; text writes/edits, uploads, commits, and mutating Studio tools are blocked.'
-        : 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths. Text writes/edits, uploads, commits, commands, and mutating Studio tools wait for local approval.'
+        ? 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths; text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, commands, and mutating Studio tools are blocked.'
+        : 'EXTREMELY DANGEROUS: remote file requests require explicit absolute paths. Text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, commands, and mutating Studio tools wait for local approval.'
     : noAsk
       ? 'VERY DANGEROUS: every remote text write/edit, binary upload, Git commit, shell command, and mutating Studio tool runs immediately without approval.'
       : readOnly
-        ? 'Arena can inspect files, Git history/diffs, and process names/PIDs and use known read-only Studio tools; text writes/edits, uploads, Git commits, commands, and other Studio tools are blocked.'
-        : 'Reads and local Git/process inspection are available. Text writes/edits, binary uploads, Git commits, commands, and mutating Studio calls pause for your desktop approval.';
+        ? 'Arena can inspect files, Git history/diffs, and process names/PIDs and use known read-only Studio tools; text writes/edits, uploads, folder creation, file copy/move/rename, Git commits, commands, and other Studio tools are blocked.'
+        : 'Reads and local Git/process inspection are available. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, commands, and mutating Studio calls pause for your desktop approval.';
   els.changeRule.textContent = controlPaused ? 'PAUSED' : noAsk ? 'AUTO' : readOnly ? 'BLOCK' : 'ASK';
   els.changeRule.classList.toggle('blocked-state', !controlPaused && readOnly);
   els.changeRule.classList.toggle('no-ask-state', !controlPaused && noAsk);
@@ -1571,8 +1613,8 @@ function updatePermissionCopy() {
   els.dangerModeCopy.textContent = controlPaused
     ? 'Remote control is paused; no new requests are accepted. The configured No-Ask access returns if you resume locally. Pending approvals are cancelled; actions already running may finish.'
     : fullComputerAccess
-      ? 'Full-computer remote file requests require explicit absolute paths. Text writes/edits, binary uploads, and shell commands run without approval; Git requires a separate local repository. Stop the link, rotate the key, or close Arena Local to disable this mode.'
-      : 'Arena text writes/edits, binary uploads, Git commits, terminal commands, and mutating Roblox Studio tools execute immediately. Shell commands can reach files outside the selected workspace. Web search and scraping remain read-only and require the separate local toggle. Stop the link, rotate the key, choose a different folder, switch to Ask or Read only, or close Arena Local to disable this mode.';
+      ? 'Full-computer remote file requests require explicit absolute paths. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Studio tools run without per-action approval; Git requires a separate local repository. Stop the link, rotate the key, or close Arena Local to disable this mode.'
+      : 'Arena text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, terminal commands, and mutating Roblox Studio tools execute immediately. Shell commands can reach files outside the selected workspace. Web search and scraping remain read-only and require the separate local toggle. Stop the link, rotate the key, choose a different folder, switch to Ask or Read only, or close Arena Local to disable this mode.';
   els.dangerModeBanner.hidden = !noAsk;
   updateScopePanel();
 }
@@ -1586,6 +1628,10 @@ function taskTitle(task) {
     case 'write_file': return `Write · ${args.path || 'file'}`;
     case 'edit_file': return `Edit · ${args.path || 'file'}`;
     case 'upload_file': return `Upload · ${args.path || 'file'}`;
+    case 'create_folder': return `Create folder · ${args.path || 'folder'}`;
+    case 'copy_file': return `Copy · ${args.sourcePath || 'file'} → ${args.destinationPath || 'destination'}`;
+    case 'move_file': return `Move · ${args.sourcePath || 'file'} → ${args.destinationPath || 'destination'}`;
+    case 'rename_file': return `Rename · ${args.sourcePath || 'file'} → ${args.destinationPath || 'new name'}`;
     case 'run_command': return `Run · ${String(args.command || '').slice(0, 45)}`;
     case 'git_status': return 'Git status';
     case 'git_diff': return 'Git diff · staged changes';
@@ -1631,10 +1677,10 @@ function renderApprovals() {
     const copy = makeElement('div');
     copy.append(makeElement('strong', '', 'Nothing needs approval'));
     const emptyMessage = appState?.permissionMode === 'no-ask'
-      ? 'No actions pause here. Text writes/edits, binary uploads, Git commits, shell commands, and mutating Roblox Studio tools can run without a prompt.'
+      ? 'No actions pause here. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Roblox Studio tools can run without a prompt.'
       : appState?.permissionMode === 'read-only'
-        ? 'Text writes/edits, binary uploads, Git commits, shell commands, and mutating Roblox Studio tools are blocked in Read only mode.'
-        : 'When Arena requests a text write/edit, binary upload, Git commit, terminal command, or changing Roblox Studio tool, review it here first.';
+        ? 'Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Roblox Studio tools are blocked in Read only mode.'
+        : 'When Arena requests a text write/edit, binary upload, folder creation, file copy/move/rename, Git commit, terminal command, or changing Roblox Studio tool, review it here first.';
     copy.append(makeElement('p', '', emptyMessage));
     empty.append(copy);
     els.approvalQueue.append(empty);
@@ -1672,31 +1718,45 @@ function renderApprovalCard(task) {
   const isGitCommit = task.action === 'git_commit';
   const isFileEdit = task.action === 'write_file' || task.action === 'edit_file';
   const isFileUpload = task.action === 'upload_file';
+  const isFolderCreation = task.action === 'create_folder';
+  const isFilePathOperation = ['copy_file', 'move_file', 'rename_file'].includes(task.action);
+  const isOneShotFileAction = isFolderCreation || isFilePathOperation;
   card.dataset.action = task.action;
   const head = makeElement('div', 'remote-approval-head');
-  const outsideWorkspace = ['write_file', 'edit_file', 'upload_file'].includes(task.action) && task.preview?.outsideWorkspace === true;
-  const icon = task.action === 'run_command' ? '$' : isRobloxTool ? 'R' : isGitCommit ? 'G' : isFileUpload ? '⇧' : '✎';
+  const outsideWorkspace = ['write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file'].includes(task.action) && task.preview?.outsideWorkspace === true;
+  const icon = task.action === 'run_command' ? '$' : isRobloxTool ? 'R' : isGitCommit ? 'G' : isFileUpload ? '⇧' : isFolderCreation ? '▣' : task.action === 'copy_file' ? '⧉' : task.action === 'move_file' || task.action === 'rename_file' ? '↗' : '✎';
   head.append(makeElement('span', 'remote-approval-icon', icon));
   const title = makeElement('div', 'remote-approval-title');
   title.append(makeElement('strong', '', taskTitle(task)));
   title.append(makeElement('small', '', `Arena request · ${task.requestId}`));
   head.append(title, makeElement('span', 'pending-tag', 'NEEDS APPROVAL'));
   card.append(head);
-  card.append(makeElement('div', 'remote-approval-description', task.action === 'run_command'
+  const fileOperationLabel = task.action === 'copy_file' ? 'copy'
+    : task.action === 'move_file' ? 'move' : 'rename';
+  const approvalDescription = task.action === 'run_command'
     ? 'This exact shell command will run from your workspace with your OS account permissions. It is not sandboxed.'
     : isRobloxTool
       ? 'This tool runs in your open Roblox Studio session. It may run Luau, access local assets or Roblox services, or change a place. Review the exact tool name and all arguments before approving.'
       : isGitCommit
         ? 'This creates a local commit from the currently staged changes only. It does not push. Arena Local disables Git hooks and commit signing for this action; inspect the complete staged diff and message.'
-        : isFileUpload
+        : isFolderCreation
           ? outsideWorkspace
-            ? 'EXTREMELY DANGEROUS: this binary upload targets a path outside the selected workspace. Verify the absolute destination, byte count, and SHA-256 before approving.'
-            : 'Arena is asking to upload binary bytes into the selected workspace. Verify the destination, byte count, and SHA-256 before approving.'
-          : outsideWorkspace
-            ? 'EXTREMELY DANGEROUS: this write targets a file outside the selected workspace. Verify the full path and complete diff before approving.'
-            : isFileEdit
-              ? 'Arena is asking to edit a file in the selected workspace. Review the complete proposed diff.'
-              : 'Arena is asking to change a file in the selected workspace. Review the complete proposed diff.'));
+            ? 'EXTREMELY DANGEROUS: this new folder will be created outside the selected workspace. Verify the absolute path and parent folder before approving.'
+            : 'Arena is asking to create one folder. Its parent must already exist, and existing files or folders are never overwritten.'
+          : isFilePathOperation
+            ? outsideWorkspace
+              ? `EXTREMELY DANGEROUS: this ${fileOperationLabel} operation touches a path outside the selected workspace. Verify both absolute paths and the source checksum; private data may be exposed or moved.`
+              : `Arena is asking to ${fileOperationLabel} one regular file. Verify the source, checksum, and destination. Existing destination items are never overwritten.`
+            : isFileUpload
+              ? outsideWorkspace
+                ? 'EXTREMELY DANGEROUS: this binary upload targets a path outside the selected workspace. Verify the absolute destination, byte count, and SHA-256 before approving.'
+                : 'Arena is asking to upload binary bytes into the selected workspace. Verify the destination, byte count, and SHA-256 before approving.'
+              : outsideWorkspace
+                ? 'EXTREMELY DANGEROUS: this write targets a file outside the selected workspace. Verify the full path and complete diff before approving.'
+                : isFileEdit
+                  ? 'Arena is asking to edit a file in the selected workspace. Review the complete proposed diff.'
+                  : 'Arena is asking to change a file in the selected workspace. Review the complete proposed diff.';
+  card.append(makeElement('div', 'remote-approval-description', approvalDescription));
 
   if (isRobloxTool && task.robloxToolDescription) {
     const toolDescription = makeElement('details', 'roblox-tool-description');
@@ -1731,6 +1791,33 @@ function renderApprovalCard(task) {
     box.append(makeElement('pre', 'git-commit-diff', preview.diff || 'No textual diff. Review the staged files above.'));
     card.append(box);
     card.append(makeElement('div', 'command-warning', '⚠  Approval applies only to this exact staged state and message. Hooks/signing are disabled; the commit stays local and is not pushed.'));
+  } else if (isFolderCreation && task.preview) {
+    const preview = task.preview;
+    const box = makeElement('div', `preview-box${outsideWorkspace ? ' external-write-preview' : ''}`);
+    box.append(makeElement('div', 'preview-label', outsideWorkspace ? 'EXTREMELY DANGEROUS · OUTSIDE WORKSPACE' : 'New folder · destination preview'));
+    box.append(makeElement('div', 'preview-label', 'Folder path'));
+    box.append(makeElement('code', 'preview-path', preview.path || task.args?.path || 'Unknown path'));
+    box.append(makeElement('div', 'preview-label', 'Existing parent folder'));
+    box.append(makeElement('code', 'preview-path', preview.parentPath || 'Unknown parent'));
+    box.append(makeElement('pre', 'upload-preview-metadata', 'Creates one new folder only. Existing files and folders are never overwritten.'));
+    card.append(box);
+    if (outsideWorkspace) card.append(makeElement('div', 'command-warning external-write-warning', '‼  This creates a folder outside the selected workspace. Confirm the full path and parent before approving.'));
+  } else if (isFilePathOperation && task.preview) {
+    const preview = task.preview;
+    const operationLabel = task.action === 'copy_file' ? 'Copy' : task.action === 'move_file' ? 'Move' : 'Rename';
+    const box = makeElement('div', `preview-box${outsideWorkspace ? ' external-write-preview' : ''}`);
+    box.append(makeElement('div', 'preview-label', outsideWorkspace ? `EXTREMELY DANGEROUS · ${operationLabel.toUpperCase()} OUTSIDE WORKSPACE` : `${operationLabel} · source and destination preview`));
+    box.append(makeElement('div', 'preview-label', 'Source file'));
+    box.append(makeElement('code', 'preview-path', preview.sourcePath || task.args?.sourcePath || 'Unknown source'));
+    box.append(makeElement('div', 'preview-label', 'Destination · must not already exist'));
+    box.append(makeElement('code', 'preview-path', preview.destinationPath || task.args?.destinationPath || 'Unknown destination'));
+    box.append(makeElement('pre', 'upload-preview-metadata', [
+      `Source · ${Number(preview.sourceBytes || 0).toLocaleString()} bytes`,
+      `Source SHA-256 · ${preview.sourceSha256 || 'unavailable'}`,
+      'Destination · new file only; existing files and folders are never overwritten.',
+    ].join('\n')));
+    card.append(box);
+    if (outsideWorkspace) card.append(makeElement('div', 'command-warning external-write-warning', '‼  This operation reaches outside the selected workspace. Verify both absolute paths and the source hash before approving.'));
   } else if (isFileUpload && task.preview) {
     const preview = task.preview;
     const box = makeElement('div', `preview-box${outsideWorkspace ? ' external-write-preview' : ''}`);
@@ -1759,7 +1846,7 @@ function renderApprovalCard(task) {
 
   const controls = makeElement('div', 'approval-buttons');
   controls.append(approvalButton(task, 'Approve once', 'approve', 'approve-once'));
-  if (!isGitCommit) controls.append(approvalButton(task, 'Allow exact action for session', 'approve_session', 'approve-session'));
+  if (!isGitCommit && !isOneShotFileAction) controls.append(approvalButton(task, 'Allow exact action for session', 'approve_session', 'approve-session'));
   controls.append(approvalButton(task, 'Deny', 'deny', 'deny-action'));
   card.append(controls);
   return card;
@@ -1793,9 +1880,9 @@ function renderActivity() {
   for (const task of tasks) {
     const row = makeElement('div', `activity-row${task.autoApproved ? ' auto-approved' : ''}`);
     const isRobloxTool = task.action === 'roblox_tool';
-    const change = ['write_file', 'edit_file', 'upload_file', 'run_command', 'git_commit'].includes(task.action) || (isRobloxTool && task.robloxPermission !== 'read-only');
+    const change = ['write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file', 'run_command', 'git_commit'].includes(task.action) || (isRobloxTool && task.robloxPermission !== 'read-only');
     const activityIconClass = `activity-action-icon${change ? ' change' : ''}${isRobloxTool ? ' roblox' : ''}`;
-    row.append(makeElement('span', activityIconClass, task.action === 'run_command' ? '$' : isRobloxTool ? 'R' : task.action === 'git_commit' ? 'G' : task.action === 'list_processes' ? 'P' : change ? '✎' : '⌕'));
+    row.append(makeElement('span', activityIconClass, task.action === 'run_command' ? '$' : isRobloxTool ? 'R' : task.action === 'git_commit' ? 'G' : task.action === 'list_processes' ? 'P' : task.action === 'create_folder' ? '▣' : task.action === 'copy_file' ? '⧉' : task.action === 'move_file' || task.action === 'rename_file' ? '↗' : change ? '✎' : '⌕'));
     const main = makeElement('div', 'activity-main');
     main.append(makeElement('strong', '', taskTitle(task)));
     const activitySummary = task.autoApproved
@@ -2370,7 +2457,7 @@ for (const [slider, output] of [
     markSettingsDirty();
   });
 }
-for (const field of [els.autoLoadArenaChatToggle, els.appearanceTheme, els.compactLayoutToggle, els.reduceMotionToggle]) {
+for (const field of [els.autoLoadArenaChatToggle, els.appearanceTheme, els.compactLayoutToggle, els.reduceMotionToggle, els.fullComputerDefaultToggle, els.noAskDefaultToggle]) {
   field.addEventListener('change', markSettingsDirty);
 }
 els.settingsDialog.addEventListener('close', scheduleArenaChatBoundsUpdate);

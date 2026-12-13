@@ -1,5 +1,5 @@
 import { promises as fs } from 'node:fs';
-import { createReadStream } from 'node:fs';
+import { constants as fsConstants, createReadStream } from 'node:fs';
 import path from 'node:path';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 const execAsync = promisify(exec);
 const MAX_READ_BYTES = 256 * 1024;
 const MAX_WRITE_BYTES = 256 * 1024;
-export const MAX_UPLOAD_FILE_BYTES = 8 * 1024 * 1024;
+export const MAX_UPLOAD_FILE_BYTES = 50 * 1024 * 1024;
 const MAX_SEARCH_FILES = 1_200;
 const MAX_SEARCH_DIRECTORIES = 2_000;
 const MAX_SEARCH_RESULTS = 60;
@@ -392,6 +392,279 @@ export async function previewWorkspaceUpload(root, relativePath, content, option
   };
 }
 
+function sameFilePath(first, second) {
+  const normalizedFirst = path.resolve(first);
+  const normalizedSecond = path.resolve(second);
+  return process.platform === 'win32'
+    ? normalizedFirst.toLowerCase() === normalizedSecond.toLowerCase()
+    : normalizedFirst === normalizedSecond;
+}
+
+function matchesPresentedPath(root, target, expectedPath) {
+  if (typeof expectedPath !== 'string') return false;
+  if (path.isAbsolute(expectedPath)) return sameFilePath(target, expectedPath);
+  return Boolean(root) && pathForAgent(root, target) === expectedPath;
+}
+
+async function statIfPresent(target) {
+  return fs.lstat(target).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+}
+
+async function stableRegularFileSnapshot(target) {
+  const before = await fs.lstat(target);
+  if (!before.isFile()) throw new Error('Copy, move, and rename tools support regular files only.');
+  const sha256 = await hashFile(target);
+  const after = await fs.lstat(target);
+  if (!after.isFile() || before.dev !== after.dev || before.ino !== after.ino
+    || before.size !== after.size || before.mtimeMs !== after.mtimeMs) {
+    throw new Error('The source file changed while its preview was being prepared. Try again.');
+  }
+  return { info: after, bytes: after.size, sha256 };
+}
+
+async function inspectFileOperation(root, operation, args, options = {}, expectedState = null) {
+  if (!['copy', 'move', 'rename'].includes(operation)) throw new Error('Unsupported file operation.');
+  const fullComputerAccess = options.fullComputerAccess === true;
+  const sourceTarget = await resolveAgentPath(root, args.sourcePath, { fullComputerAccess });
+  const destinationTarget = await resolveAgentPath(root, args.destinationPath, { allowMissing: true, fullComputerAccess });
+  const sourcePath = pathForAgent(root, sourceTarget);
+  const destinationPath = pathForAgent(root, destinationTarget);
+  if (expectedState && (!matchesPresentedPath(root, sourceTarget, expectedState.sourcePath)
+    || !matchesPresentedPath(root, destinationTarget, expectedState.destinationPath))) {
+    throw new Error('A source or destination path changed after you reviewed this operation. Request a fresh approval preview.');
+  }
+  if (sameFilePath(sourceTarget, destinationTarget)) throw new Error('The source and destination must be different paths.');
+  if (operation === 'rename' && !sameFilePath(path.dirname(sourceTarget), path.dirname(destinationTarget))) {
+    throw new Error('rename_file only changes a file name in the same folder. Use move_file to change folders.');
+  }
+  const source = await stableRegularFileSnapshot(sourceTarget);
+  const destination = await statIfPresent(destinationTarget);
+  if (destination) {
+    if (expectedState) throw new Error('The destination changed after you reviewed this operation. Request a fresh approval preview.');
+    throw new Error('A file or folder already exists at the destination. Choose a new destination; existing items are never overwritten.');
+  }
+  const expectedSource = expectedState?.source;
+  if (expectedSource && (source.bytes !== expectedSource.bytes || source.sha256 !== expectedSource.sha256)) {
+    throw new Error('The source file changed after you reviewed this operation. Request a fresh approval preview.');
+  }
+  return {
+    sourceTarget,
+    destinationTarget,
+    source,
+    sourcePath,
+    destinationPath,
+    outsideWorkspace: !insideRoot(root, sourceTarget) || !insideRoot(root, destinationTarget),
+  };
+}
+
+export async function previewWorkspaceFolder(root, relativePath, options = {}) {
+  const fullComputerAccess = options.fullComputerAccess === true;
+  const target = await resolveAgentPath(root, relativePath, { allowMissing: true, fullComputerAccess });
+  if (await statIfPresent(target)) throw new Error('A file or folder already exists at that path. Choose a new folder name.');
+  const parent = path.dirname(target);
+  const parentInfo = await fs.stat(parent).catch((error) => {
+    if (error.code === 'ENOENT') throw new Error('The parent folder does not exist. Create or choose an existing parent first.');
+    throw error;
+  });
+  if (!parentInfo.isDirectory()) throw new Error('The parent path is not a folder.');
+  return {
+    path: pathForAgent(root, target),
+    parentPath: pathForAgent(root, parent),
+    outsideWorkspace: !insideRoot(root, target),
+    exists: false,
+    expectedWriteState: { exists: false, targetPath: pathForAgent(root, target) },
+  };
+}
+
+export async function createWorkspaceFolder(root, relativePath, expectedState = null, options = {}) {
+  const fullComputerAccess = options.fullComputerAccess === true;
+  const target = await resolveAgentPath(root, relativePath, { allowMissing: true, fullComputerAccess });
+  if (expectedState && !matchesPresentedPath(root, target, expectedState.targetPath)) {
+    throw new Error('That folder path changed after approval. Request a fresh approval preview.');
+  }
+  const info = await statIfPresent(target);
+  if (expectedState && expectedState.exists !== Boolean(info)) {
+    throw new Error('That folder path changed after approval. Request a fresh approval preview.');
+  }
+  if (info) throw new Error('A file or folder already exists at that path. Choose a new folder name.');
+  const mode = fullComputerAccess && !insideRoot(root, target) ? 0o700 : 0o755;
+  try {
+    await fs.mkdir(target, { mode });
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('A file or folder already exists at that path. Choose a new folder name.');
+    throw error;
+  }
+  return { path: pathForAgent(root, target), created: true };
+}
+
+export async function previewWorkspaceFileOperation(root, operation, args, options = {}) {
+  const inspected = await inspectFileOperation(root, operation, args, options);
+  return {
+    operation,
+    sourcePath: inspected.sourcePath,
+    destinationPath: inspected.destinationPath,
+    outsideWorkspace: inspected.outsideWorkspace,
+    sourceBytes: inspected.source.bytes,
+    sourceSha256: inspected.source.sha256,
+    destinationExists: false,
+    expectedWriteState: {
+      sourcePath: inspected.sourcePath,
+      destinationPath: inspected.destinationPath,
+      source: { bytes: inspected.source.bytes, sha256: inspected.source.sha256 },
+      destinationExists: false,
+    },
+  };
+}
+
+export async function copyWorkspaceFile(root, sourcePath, destinationPath, expectedState = null, options = {}) {
+  const inspected = await inspectFileOperation(root, 'copy', { sourcePath, destinationPath }, options, expectedState);
+  try {
+    await fs.copyFile(inspected.sourceTarget, inspected.destinationTarget, fsConstants.COPYFILE_EXCL);
+  } catch (error) {
+    if (error.code === 'EEXIST') {
+      throw new Error(expectedState
+        ? 'The destination changed after you reviewed this operation. Request a fresh approval preview.'
+        : 'A file or folder already exists at the destination. Choose a new destination; existing items are never overwritten.');
+    }
+    throw error;
+  }
+  let createdInfo = null;
+  try {
+    const copied = await stableRegularFileSnapshot(inspected.destinationTarget);
+    createdInfo = copied.info;
+    const sourceNow = await stableRegularFileSnapshot(inspected.sourceTarget);
+    if (copied.bytes !== inspected.source.bytes || copied.sha256 !== inspected.source.sha256
+      || sourceNow.bytes !== inspected.source.bytes || sourceNow.sha256 !== inspected.source.sha256) {
+      throw new Error('The source changed while it was being copied. The new copy was removed; request a fresh preview.');
+    }
+    return {
+      sourcePath: inspected.sourcePath,
+      destinationPath: inspected.destinationPath,
+      bytes: copied.bytes,
+      sha256: copied.sha256,
+      copied: true,
+    };
+  } catch (error) {
+    if (createdInfo) {
+      await fs.lstat(inspected.destinationTarget).then((current) => {
+        if (current.dev === createdInfo.dev && current.ino === createdInfo.ino) return fs.unlink(inspected.destinationTarget);
+        return undefined;
+      }).catch(() => {});
+    }
+    throw error;
+  }
+}
+
+async function moveInspectedFile(inspected, expectedState) {
+  const { sourceTarget, destinationTarget, source } = inspected;
+  let linked = false;
+  try {
+    await fs.link(sourceTarget, destinationTarget);
+    linked = true;
+  } catch (error) {
+    if (error.code === 'EEXIST') {
+      throw new Error(expectedState
+        ? 'The destination changed after you reviewed this operation. Request a fresh approval preview.'
+        : 'A file or folder already exists at the destination. Choose a new destination; existing items are never overwritten.');
+    }
+    if (!['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP'].includes(error.code)) throw error;
+  }
+
+  if (linked) {
+    let createdLinkInfo = null;
+    try {
+      createdLinkInfo = await fs.lstat(destinationTarget);
+      const [destinationNow, sourceNow] = await Promise.all([
+        stableRegularFileSnapshot(destinationTarget),
+        stableRegularFileSnapshot(sourceTarget),
+      ]);
+      if (sourceNow.info.dev !== source.info.dev || sourceNow.info.ino !== source.info.ino
+        || destinationNow.info.dev !== source.info.dev || destinationNow.info.ino !== source.info.ino
+        || destinationNow.bytes !== source.bytes || destinationNow.sha256 !== source.sha256
+        || sourceNow.bytes !== source.bytes || sourceNow.sha256 !== source.sha256) {
+        throw new Error('The source changed while it was being moved. The destination link was removed; request a fresh preview.');
+      }
+      const sourceBeforeUnlink = await fs.lstat(sourceTarget);
+      if (!sourceBeforeUnlink.isFile() || sourceBeforeUnlink.dev !== source.info.dev || sourceBeforeUnlink.ino !== source.info.ino) {
+        throw new Error('The source path changed while it was being moved. The destination link was removed; request a fresh preview.');
+      }
+      await fs.unlink(sourceTarget);
+      return { bytes: source.bytes, sha256: source.sha256 };
+    } catch (error) {
+      if (createdLinkInfo?.isFile()) {
+        await fs.lstat(destinationTarget).then((current) => {
+          if (current.isFile() && current.dev === createdLinkInfo.dev && current.ino === createdLinkInfo.ino) return fs.unlink(destinationTarget);
+          return undefined;
+        }).catch(() => {});
+      }
+      throw error;
+    }
+  }
+
+  try {
+    await fs.copyFile(sourceTarget, destinationTarget, fsConstants.COPYFILE_EXCL);
+  } catch (error) {
+    if (error.code === 'EEXIST') {
+      throw new Error(expectedState
+        ? 'The destination changed after you reviewed this operation. Request a fresh approval preview.'
+        : 'A file or folder already exists at the destination. Choose a new destination; existing items are never overwritten.');
+    }
+    throw error;
+  }
+  let copiedInfo = null;
+  try {
+    const [destinationNow, sourceNow] = await Promise.all([
+      stableRegularFileSnapshot(destinationTarget),
+      stableRegularFileSnapshot(sourceTarget),
+    ]);
+    copiedInfo = destinationNow.info;
+    if (destinationNow.bytes !== source.bytes || destinationNow.sha256 !== source.sha256
+      || sourceNow.info.dev !== source.info.dev || sourceNow.info.ino !== source.info.ino
+      || sourceNow.bytes !== source.bytes || sourceNow.sha256 !== source.sha256) {
+      throw new Error('The source changed while it was being moved. The new copy was removed; request a fresh preview.');
+    }
+    const sourceBeforeUnlink = await fs.lstat(sourceTarget);
+    if (!sourceBeforeUnlink.isFile() || sourceBeforeUnlink.dev !== source.info.dev || sourceBeforeUnlink.ino !== source.info.ino) {
+      throw new Error('The source path changed while it was being moved. The new copy was removed; request a fresh preview.');
+    }
+    await fs.unlink(sourceTarget);
+    return { bytes: destinationNow.bytes, sha256: destinationNow.sha256 };
+  } catch (error) {
+    await fs.lstat(destinationTarget).then((current) => {
+      if (current.dev === copiedInfo.dev && current.ino === copiedInfo.ino) return fs.unlink(destinationTarget);
+      return undefined;
+    }).catch(() => {});
+    throw error;
+  }
+}
+
+export async function moveWorkspaceFile(root, sourcePath, destinationPath, expectedState = null, options = {}) {
+  const inspected = await inspectFileOperation(root, 'move', { sourcePath, destinationPath }, options, expectedState);
+  const moved = await moveInspectedFile(inspected, expectedState);
+  return {
+    sourcePath: inspected.sourcePath,
+    destinationPath: inspected.destinationPath,
+    bytes: moved.bytes,
+    sha256: moved.sha256,
+    moved: true,
+  };
+}
+
+export async function renameWorkspaceFile(root, sourcePath, destinationPath, expectedState = null, options = {}) {
+  const inspected = await inspectFileOperation(root, 'rename', { sourcePath, destinationPath }, options, expectedState);
+  const renamed = await moveInspectedFile(inspected, expectedState);
+  return {
+    sourcePath: inspected.sourcePath,
+    destinationPath: inspected.destinationPath,
+    bytes: renamed.bytes,
+    sha256: renamed.sha256,
+    renamed: true,
+  };
+}
+
 export async function writeWorkspaceUpload(root, relativePath, content, expectedState = null, options = {}) {
   if (!Buffer.isBuffer(content)) throw new Error('Upload content must be a byte buffer.');
   if (content.byteLength > MAX_UPLOAD_FILE_BYTES) throw new Error(`Uploads are limited to ${Math.round(MAX_UPLOAD_FILE_BYTES / (1024 * 1024))} MB.`);
@@ -500,6 +773,22 @@ export async function executeMutationTool(root, name, args, options = {}) {
       return writeWorkspaceFile(root, args.path, args.content, options.expectedWriteState || null, {
         fullComputerAccess: options.fullComputerAccess === true,
       });
+    case 'create_folder':
+      return createWorkspaceFolder(root, args.path, options.expectedWriteState || null, {
+        fullComputerAccess: options.fullComputerAccess === true,
+      });
+    case 'copy_file':
+      return copyWorkspaceFile(root, args.sourcePath, args.destinationPath, options.expectedWriteState || null, {
+        fullComputerAccess: options.fullComputerAccess === true,
+      });
+    case 'move_file':
+      return moveWorkspaceFile(root, args.sourcePath, args.destinationPath, options.expectedWriteState || null, {
+        fullComputerAccess: options.fullComputerAccess === true,
+      });
+    case 'rename_file':
+      return renameWorkspaceFile(root, args.sourcePath, args.destinationPath, options.expectedWriteState || null, {
+        fullComputerAccess: options.fullComputerAccess === true,
+      });
     case 'run_command':
       return runWorkspaceCommand(root, args.command, options.cwd ?? args.cwd ?? null);
     default:
@@ -512,4 +801,4 @@ export function actionFingerprint(name, args) {
 }
 
 export const READ_TOOLS = new Set(['list_files', 'read_file', 'search_text']);
-export const CHANGE_TOOLS = new Set(['write_file', 'edit_file', 'upload_file', 'run_command']);
+export const CHANGE_TOOLS = new Set(['write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file', 'run_command']);

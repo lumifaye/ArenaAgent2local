@@ -6,7 +6,7 @@ import { promises as fs } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createRemoteApi } from '../src/remote-api.mjs';
-import { resolveWorkspaceRoot } from '../src/workspace.mjs';
+import { MAX_UPLOAD_FILE_BYTES, resolveWorkspaceRoot } from '../src/workspace.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -609,6 +609,206 @@ test('binary file uploads over the ordinary JSON limit are checksummed and local
   assert.deepEqual(await fs.readFile(path.join(fixture.workspaceRoot, 'large.bin')), contents);
 });
 
+test('binary uploads accept exactly 50 MiB through the full bridge body and approval path', async (t) => {
+  const fixture = await makeFixture(t);
+  assert.equal(MAX_UPLOAD_FILE_BYTES, 50 * 1024 * 1024);
+  const maxBase64Chars = Math.ceil(MAX_UPLOAD_FILE_BYTES / 3) * 4;
+  let contentBase64 = `${'A'.repeat(maxBase64Chars - 4)}AAA=`;
+  const response = await postTask(fixture, {
+    requestId: 'upload-50mib-test-01',
+    action: 'upload_file',
+    args: { path: 'max-size.bin', contentBase64 },
+  });
+  contentBase64 = '';
+  assert.equal(response.status, 202);
+  const queued = await response.json();
+  assert.equal(queued.status, 'awaiting_approval');
+  const desktopTask = fixture.api.getTasks().find((task) => task.taskId === queued.taskId);
+  assert.equal(desktopTask.preview.afterBytes, MAX_UPLOAD_FILE_BYTES);
+  assert.match(desktopTask.preview.afterSha256, /^[a-f0-9]{64}$/);
+  await fixture.api.approveTask(queued.taskId, 'approve');
+  const completed = await waitForTask(fixture, queued.taskId, (task) => task.status === 'completed', 20_000);
+  assert.equal(completed.result.bytes, MAX_UPLOAD_FILE_BYTES);
+  assert.equal((await fs.stat(path.join(fixture.workspaceRoot, 'max-size.bin'))).size, MAX_UPLOAD_FILE_BYTES);
+});
+
+test('folder creation and copy/move/rename use one-time source/destination previews and stale-state checks', async (t) => {
+  const fixture = await makeFixture(t);
+  const folderResponse = await postTask(fixture, {
+    requestId: 'create-folder-01',
+    action: 'create_folder',
+    args: { path: 'project-assets' },
+  });
+  assert.equal(folderResponse.status, 202);
+  const folderQueued = await folderResponse.json();
+  assert.equal(folderQueued.status, 'awaiting_approval');
+  const folderDesktopTask = fixture.api.getTasks().find((task) => task.taskId === folderQueued.taskId);
+  assert.deepEqual(folderDesktopTask.args, { path: 'project-assets' });
+  assert.equal(folderDesktopTask.preview.path, 'project-assets');
+  assert.equal(folderDesktopTask.preview.parentPath, '.');
+  await assert.rejects(fs.access(path.join(fixture.workspaceRoot, 'project-assets')), { code: 'ENOENT' });
+  await assert.rejects(fixture.api.approveTask(folderQueued.taskId, 'approve_session'), /one operation at a time/i);
+  await fixture.api.approveTask(folderQueued.taskId, 'approve');
+  const folderCreated = await waitForTask(fixture, folderQueued.taskId, (task) => task.status === 'completed');
+  assert.equal(folderCreated.result.created, true);
+  assert.equal((await fs.stat(path.join(fixture.workspaceRoot, 'project-assets'))).isDirectory(), true);
+
+  await fs.writeFile(path.join(fixture.workspaceRoot, 'source.bin'), Buffer.from([0, 255, 7, 128]));
+  const copyResponse = await postTask(fixture, {
+    requestId: 'copy-file-test-01',
+    action: 'copy_file',
+    args: { sourcePath: 'source.bin', destinationPath: 'project-assets/copied.bin' },
+  });
+  assert.equal(copyResponse.status, 202);
+  const copyQueued = await copyResponse.json();
+  assert.equal(copyQueued.status, 'awaiting_approval');
+  const copyDesktopTask = fixture.api.getTasks().find((task) => task.taskId === copyQueued.taskId);
+  assert.deepEqual(copyDesktopTask.args, { sourcePath: 'source.bin', destinationPath: 'project-assets/copied.bin' });
+  assert.equal(copyDesktopTask.preview.sourcePath, 'source.bin');
+  assert.equal(copyDesktopTask.preview.destinationPath, 'project-assets/copied.bin');
+  assert.equal(copyDesktopTask.preview.sourceBytes, 4);
+  assert.match(copyDesktopTask.preview.sourceSha256, /^[a-f0-9]{64}$/);
+  await assert.rejects(fs.access(path.join(fixture.workspaceRoot, 'project-assets', 'copied.bin')), { code: 'ENOENT' });
+  await fixture.api.approveTask(copyQueued.taskId, 'approve');
+  const copied = await waitForTask(fixture, copyQueued.taskId, (task) => task.status === 'completed');
+  assert.equal(copied.result.copied, true);
+  assert.deepEqual(await fs.readFile(path.join(fixture.workspaceRoot, 'project-assets', 'copied.bin')), Buffer.from([0, 255, 7, 128]));
+
+  const moveResponse = await postTask(fixture, {
+    requestId: 'move-file-test-01',
+    action: 'move_file',
+    args: { sourcePath: 'project-assets/copied.bin', destinationPath: 'project-assets/moved.bin' },
+  });
+  const moveQueued = await moveResponse.json();
+  assert.equal(moveQueued.status, 'awaiting_approval');
+  await fixture.api.approveTask(moveQueued.taskId, 'approve');
+  const moved = await waitForTask(fixture, moveQueued.taskId, (task) => task.status === 'completed');
+  assert.equal(moved.result.moved, true);
+  await assert.rejects(fs.access(path.join(fixture.workspaceRoot, 'project-assets', 'copied.bin')), { code: 'ENOENT' });
+
+  const renameResponse = await postTask(fixture, {
+    requestId: 'rename-file-test-01',
+    action: 'rename_file',
+    args: { sourcePath: 'project-assets/moved.bin', destinationPath: 'project-assets/renamed.bin' },
+  });
+  const renameQueued = await renameResponse.json();
+  assert.equal(renameQueued.status, 'awaiting_approval');
+  await fixture.api.approveTask(renameQueued.taskId, 'approve');
+  const renamed = await waitForTask(fixture, renameQueued.taskId, (task) => task.status === 'completed');
+  assert.equal(renamed.result.renamed, true);
+  assert.deepEqual(await fs.readFile(path.join(fixture.workspaceRoot, 'project-assets', 'renamed.bin')), Buffer.from([0, 255, 7, 128]));
+
+  const staleResponse = await postTask(fixture, {
+    requestId: 'copy-stale-test-01',
+    action: 'copy_file',
+    args: { sourcePath: 'README.md', destinationPath: 'project-assets/stale-copy.md' },
+  });
+  const staleQueued = await staleResponse.json();
+  assert.equal(staleQueued.status, 'awaiting_approval');
+  await fs.writeFile(path.join(fixture.workspaceRoot, 'README.md'), 'changed after the source preview');
+  await fixture.api.approveTask(staleQueued.taskId, 'approve');
+  const stale = await waitForTask(fixture, staleQueued.taskId, (task) => task.status === 'error');
+  assert.match(stale.error, /source file changed after you reviewed/i);
+  await assert.rejects(fs.access(path.join(fixture.workspaceRoot, 'project-assets', 'stale-copy.md')), { code: 'ENOENT' });
+
+  for (const [requestId, action, args] of [
+    ['copy-overwrite-01', 'copy_file', { sourcePath: 'source.bin', destinationPath: 'project-assets/renamed.bin' }],
+    ['rename-cross-folder-01', 'rename_file', { sourcePath: 'project-assets/renamed.bin', destinationPath: 'source-renamed.bin' }],
+    ['folder-extra-args-01', 'create_folder', { path: 'extra', recursive: true }],
+    ['move-missing-dest-01', 'move_file', { sourcePath: 'source.bin' }],
+  ]) {
+    const invalidOrConflicting = await postTask(fixture, { requestId, action, args });
+    if (['copy-overwrite-01', 'rename-cross-folder-01'].includes(requestId)) {
+      assert.equal(invalidOrConflicting.status, 202);
+      const conflictQueued = await invalidOrConflicting.json();
+      assert.equal(conflictQueued.status, 'error');
+      assert.match(conflictQueued.error, requestId === 'copy-overwrite-01' ? /already exists/i : /same folder/i);
+    } else {
+      assert.equal(invalidOrConflicting.status, 400);
+    }
+  }
+  assert.deepEqual(await fs.readFile(path.join(fixture.workspaceRoot, 'project-assets', 'renamed.bin')), Buffer.from([0, 255, 7, 128]));
+});
+
+test('No-Ask applies to folder creation and file operations while destinations remain no-overwrite', async (t) => {
+  const fixture = await makeFixture(t, 'no-ask');
+  await fs.writeFile(path.join(fixture.workspaceRoot, 'source.txt'), 'unattended copy/move/rename');
+  const folderResponse = await postTask(fixture, {
+    requestId: 'noask-folder-01', action: 'create_folder', args: { path: 'automatic-folder' },
+  });
+  const folderQueued = await folderResponse.json();
+  assert.equal(folderQueued.autoApproved, true);
+  assert.notEqual(folderQueued.status, 'awaiting_approval');
+  const folderDone = await waitForTask(fixture, folderQueued.taskId, (task) => task.status === 'completed');
+  assert.equal(folderDone.result.created, true);
+
+  const copyResponse = await postTask(fixture, {
+    requestId: 'noask-copy-file-01', action: 'copy_file',
+    args: { sourcePath: 'source.txt', destinationPath: 'automatic-folder/copy.txt' },
+  });
+  const copyQueued = await copyResponse.json();
+  assert.equal(copyQueued.autoApproved, true);
+  const copyDone = await waitForTask(fixture, copyQueued.taskId, (task) => task.status === 'completed');
+  assert.equal(copyDone.result.copied, true);
+
+  const moveResponse = await postTask(fixture, {
+    requestId: 'noask-move-file-01', action: 'move_file',
+    args: { sourcePath: 'automatic-folder/copy.txt', destinationPath: 'automatic-folder/moved.txt' },
+  });
+  const moveQueued = await moveResponse.json();
+  assert.equal(moveQueued.autoApproved, true);
+  const moveDone = await waitForTask(fixture, moveQueued.taskId, (task) => task.status === 'completed');
+  assert.equal(moveDone.result.moved, true);
+
+  const renameResponse = await postTask(fixture, {
+    requestId: 'noask-rename-file-01', action: 'rename_file',
+    args: { sourcePath: 'automatic-folder/moved.txt', destinationPath: 'automatic-folder/renamed.txt' },
+  });
+  const renameQueued = await renameResponse.json();
+  assert.equal(renameQueued.autoApproved, true);
+  const renameDone = await waitForTask(fixture, renameQueued.taskId, (task) => task.status === 'completed');
+  assert.equal(renameDone.result.renamed, true);
+  assert.equal(await fs.readFile(path.join(fixture.workspaceRoot, 'automatic-folder', 'renamed.txt'), 'utf8'), 'unattended copy/move/rename');
+});
+
+test('full-computer folder and file operations require absolute paths for every target', async (t) => {
+  const fixture = await makeFixture(t);
+  fixture.setFullComputerAccess(true);
+  fixture.setRemoteWorkspaceRoot(null);
+  const outsideDirectory = path.dirname(fixture.workspaceRoot);
+  const sourcePath = path.join(outsideDirectory, 'full-computer-source.txt');
+  const copyPath = path.join(outsideDirectory, 'full-computer-copy.txt');
+  await fs.writeFile(sourcePath, 'explicit absolute paths only');
+
+  const relativeRequests = [
+    { requestId: 'full-create-relative-01', action: 'create_folder', args: { path: 'relative-folder' } },
+    { requestId: 'full-copy-relative-01', action: 'copy_file', args: { sourcePath, destinationPath: 'relative-copy.txt' } },
+    { requestId: 'full-move-relative-01', action: 'move_file', args: { sourcePath: 'relative.txt', destinationPath: copyPath } },
+    { requestId: 'full-rename-relative-01', action: 'rename_file', args: { sourcePath, destinationPath: 'relative-rename.txt' } },
+  ];
+  for (const body of relativeRequests) {
+    const response = await postTask(fixture, body);
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /explicit absolute paths/i);
+  }
+
+  const copyResponse = await postTask(fixture, {
+    requestId: 'full-copy-absolute-01', action: 'copy_file',
+    args: { sourcePath, destinationPath: copyPath },
+  });
+  assert.equal(copyResponse.status, 202);
+  const queued = await copyResponse.json();
+  assert.equal(queued.status, 'awaiting_approval');
+  const desktopTask = fixture.api.getTasks().find((task) => task.taskId === queued.taskId);
+  assert.equal(desktopTask.preview.outsideWorkspace, true);
+  assert.equal(desktopTask.preview.sourcePath, sourcePath);
+  assert.equal(desktopTask.preview.destinationPath, copyPath);
+  await fixture.api.approveTask(queued.taskId, 'approve');
+  const completed = await waitForTask(fixture, queued.taskId, (task) => task.status === 'completed');
+  assert.equal(completed.result.destinationPath, copyPath);
+  assert.equal(await fs.readFile(copyPath, 'utf8'), 'explicit absolute paths only');
+});
+
 test('approval is refused if a file changes after the desktop diff was reviewed', async (t) => {
   const fixture = await makeFixture(t);
   const filePath = path.join(fixture.workspaceRoot, 'README.md');
@@ -753,6 +953,8 @@ test('invalid actions, traversal, and changed pairing tokens are rejected', asyn
   const fixture = await makeFixture(t);
   const invalid = await postTask(fixture, { requestId: 'invalid-task-01', action: 'shell', args: { command: 'id' } });
   assert.equal(invalid.status, 400);
+  const deletion = await postTask(fixture, { requestId: 'delete-unsupported-01', action: 'delete_file', args: { path: 'README.md' } });
+  assert.equal(deletion.status, 400);
   const traversalResponse = await postTask(fixture, { requestId: 'traversal-task-01', action: 'read_file', args: { path: '../outside.txt' } });
   assert.equal(traversalResponse.status, 202);
   const traversalTask = await traversalResponse.json();

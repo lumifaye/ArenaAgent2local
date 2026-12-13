@@ -13,6 +13,13 @@ import { listWorkspace, readWorkspaceFile, resolveWorkspaceRoot } from '../src/w
 import { assertTrustedUiEvent as assertTrustedDesktopUiEvent } from './trusted-ui.mjs';
 import { clampArenaChatBounds } from './arena-chat-bounds.mjs';
 import { formatArenaPersonalizationPrompt, normalizeAppearancePreferences, normalizeArenaPersonalization } from './arena-preferences.mjs';
+import {
+  DEFAULT_DANGEROUS_MODE_DEFAULTS,
+  DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION,
+  DANGEROUS_MODE_DEFAULT_WARNINGS,
+  needsFullComputerNoAskUnlockForSavedNoAskDefault,
+  normalizeDangerousModeDefaults,
+} from './safety-defaults.mjs';
 import { normalizeNgrokUrlSettings } from './ngrok-settings.mjs';
 import { normalizeTunnelSettings } from './tunnel-settings.mjs';
 import { startPinggyTunnel } from './pinggy-tunnel.mjs';
@@ -41,6 +48,9 @@ let webToolsEnabled = false;
 let arenaPersonalization = normalizeArenaPersonalization();
 let arenaChatAutoLoad = true;
 let appearancePreferences = normalizeAppearancePreferences();
+let dangerousModeDefaults = { ...DEFAULT_DANGEROUS_MODE_DEFAULTS };
+let dangerousModeDefaultsConsentVersion = 0;
+let dangerousDefaultsSetupStarting = false;
 let fullComputerNoAskAuthorized = false;
 let combinedAccessUnlockChallenge = null;
 let combinedAccessUnlockStarting = false;
@@ -104,6 +114,86 @@ function clearFullComputerAccess() {
   return wasEnabled;
 }
 
+function hasConfiguredDangerousModeDefaults() {
+  return dangerousModeDefaults.fullComputerAccessDefault || dangerousModeDefaults.noAskModeDefault;
+}
+
+function applySavedDangerousModeDefaults({ force = false, disableUnselected = true } = {}) {
+  const consentValid = dangerousModeDefaultsConsentVersion === DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION;
+  if (!force && (!consentValid || !hasConfiguredDangerousModeDefaults())) return false;
+  const enableFullComputer = consentValid && dangerousModeDefaults.fullComputerAccessDefault;
+  const enableNoAsk = consentValid && dangerousModeDefaults.noAskModeDefault;
+  let changed = false;
+
+  if (enableFullComputer && !fullComputerAccess) {
+    lastWorkspaceRoot ||= workspaceRoot;
+    workspaceRoot = null;
+    fullComputerAccess = true;
+    pairingToken = createPairingToken();
+    changed = true;
+  } else if (disableUnselected && !enableFullComputer && fullComputerAccess) {
+    clearFullComputerAccess();
+    changed = true;
+  }
+  if (enableNoAsk && permissionMode !== 'no-ask') {
+    permissionMode = 'no-ask';
+    combinedAccessUnlockChallenge = null;
+    changed = true;
+  } else if (disableUnselected && !enableNoAsk && permissionMode === 'no-ask') {
+    permissionMode = 'ask';
+    combinedAccessUnlockChallenge = null;
+    changed = true;
+  }
+  if (enableFullComputer && enableNoAsk && consentValid) {
+    fullComputerNoAskAuthorized = true;
+  } else if (disableUnselected || !fullComputerAccess || permissionMode !== 'no-ask') {
+    fullComputerNoAskAuthorized = false;
+  }
+  return changed;
+}
+
+async function confirmDangerousModeDefaultsSetup(requestedDefaults) {
+  if (dangerousDefaultsSetupStarting) throw new Error('The dangerous-default warning sequence is already open.');
+  const hasActiveTasks = () => [...(api?.getTasks() || [])].some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
+  if (tunnelListener || tunnelStartPromise || tunnelStopPromise || hasActiveTasks()) {
+    throw new Error('Stop the remote connection and finish all active requests before enabling automatic dangerous defaults.');
+  }
+  const initialScope = { fullComputerAccess, permissionMode, workspaceRoot, pairingToken, tunnelGeneration };
+  const selected = [
+    requestedDefaults.fullComputerAccessDefault ? 'Full-computer access' : '',
+    requestedDefaults.noAskModeDefault ? 'No-Ask' : '',
+  ].filter(Boolean).join(' + ');
+  dangerousDefaultsSetupStarting = true;
+  try {
+    for (let index = 0; index < DANGEROUS_MODE_DEFAULT_WARNINGS.length; index += 1) {
+      const warning = DANGEROUS_MODE_DEFAULT_WARNINGS[index];
+      const isFinal = index === DANGEROUS_MODE_DEFAULT_WARNINGS.length - 1;
+      const response = await dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: `DANGEROUS DEFAULT SETUP · WARNING ${index + 1} OF ${DANGEROUS_MODE_DEFAULT_WARNINGS.length}`,
+        message: warning.title,
+        detail: `${warning.detail}\n\nDefaults being requested: ${selected || 'none'}. These settings activate automatically when the app opens and when a new link starts.`,
+        buttons: isFinal
+          ? ['Cancel — keep safe defaults', 'Enable selected defaults']
+          : ['Cancel setup', 'I understand — continue'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      if (response.response !== 1) return false;
+      const scopeUnchanged = fullComputerAccess === initialScope.fullComputerAccess
+        && permissionMode === initialScope.permissionMode && workspaceRoot === initialScope.workspaceRoot
+        && pairingToken === initialScope.pairingToken && tunnelGeneration === initialScope.tunnelGeneration;
+      if (!scopeUnchanged || tunnelListener || tunnelStartPromise || tunnelStopPromise || hasActiveTasks()) {
+        throw new Error('The local access state changed during the warning sequence. Dangerous defaults were not saved.');
+      }
+    }
+    return true;
+  } finally {
+    dangerousDefaultsSetupStarting = false;
+  }
+}
+
 function encryptionAvailable() {
   try {
     if (!safeStorage.isEncryptionAvailable()) return false;
@@ -127,6 +217,16 @@ async function loadPreferences() {
     catch (error) { console.error(`[arena-local] Ignoring invalid Arena personalization: ${error.message}`); }
     try { appearancePreferences = normalizeAppearancePreferences(stored.appearancePreferences ?? {}); }
     catch (error) { console.error(`[arena-local] Ignoring invalid appearance preferences: ${error.message}`); }
+    if (stored.dangerousModeDefaultsConsentVersion === DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION) {
+      try {
+        dangerousModeDefaults = normalizeDangerousModeDefaults(stored.dangerousModeDefaults ?? {});
+        dangerousModeDefaultsConsentVersion = DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION;
+      } catch (error) {
+        dangerousModeDefaults = { ...DEFAULT_DANGEROUS_MODE_DEFAULTS };
+        dangerousModeDefaultsConsentVersion = 0;
+        console.error(`[arena-local] Ignoring invalid dangerous-mode defaults: ${error.message}`);
+      }
+    }
     if (stored.permissionMode === 'ask' || stored.permissionMode === 'read-only') permissionMode = stored.permissionMode;
     if (typeof stored.encryptedNgrokToken === 'string') savedEncryptedNgrokToken = stored.encryptedNgrokToken;
     try {
@@ -160,6 +260,7 @@ async function loadPreferences() {
   try { workspaceRoot = await resolveWorkspaceRoot(workspaceRoot || fallback); }
   catch { workspaceRoot = await resolveWorkspaceRoot(fallback); }
   lastWorkspaceRoot = workspaceRoot;
+  applySavedDangerousModeDefaults();
 }
 
 async function savePreferences() {
@@ -186,6 +287,8 @@ async function savePreferences() {
     arenaPersonalization,
     arenaChatAutoLoad,
     appearancePreferences,
+    dangerousModeDefaults,
+    dangerousModeDefaultsConsentVersion,
     permissionMode: permissionMode === 'no-ask' ? 'ask' : permissionMode,
     encryptedNgrokToken: savedEncryptedNgrokToken,
     tunnelSettings: { provider: tunnelProvider, ngrokUrlSettings },
@@ -223,6 +326,9 @@ function snapshot() {
     arenaPersonalization,
     arenaChatAutoLoad,
     appearancePreferences,
+    dangerousModeDefaults: { ...dangerousModeDefaults },
+    dangerousModeDefaultsConfigured: dangerousModeDefaultsConsentVersion === DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION,
+    dangerousModeDefaultWarnings: DANGEROUS_MODE_DEFAULT_WARNINGS,
     tunnelActive: Boolean(tunnelListener),
     tunnelStarting: Boolean(tunnelStartPromise),
     tunnelStopping: Boolean(tunnelStopPromise),
@@ -269,11 +375,11 @@ function arenaInstructions() {
   if (!tunnelUrl) throw new Error('Start the remote connection before copying the Arena instructions.');
   const writeWarning = permissionMode === 'no-ask'
     ? fullComputerAccess
-      ? 'WARNING: EXTREMELY DANGEROUS FULL-COMPUTER + NO-ASK MODE IS CURRENTLY ACTIVE. File writes, file edits, uploads, Git commits, terminal commands, and mutating or unknown Roblox Studio MCP tools execute immediately without local approval. Roblox tools can run Luau, change open places, and may access local assets or Roblox services; remote file actions require explicit absolute paths and can reach anywhere this OS account can access. This combined mode resets when the user stops the link, rotates the key, changes the local folder, or closes the app; changing the folder returns No-Ask to Ask while full-computer scope remains enabled. Request only actions strictly required by the user and never use destructive commands.'
-      : 'WARNING: VERY DANGEROUS NO-ASK MODE IS CURRENTLY ACTIVE. File writes, file edits, uploads, Git commits, terminal commands, and mutating or unknown Roblox Studio MCP tools execute immediately without local approval. Roblox tools can run Luau, change open places, and may access local assets or Roblox services. This mode resets when the user stops the link, rotates the key, changes workspace, or closes the app. Request only actions strictly required by the user and never use destructive commands.'
-    : 'Current mode: file writes, exact-text edits, uploads, Git commits, terminal commands, and mutating Roblox Studio MCP tools pause for desktop approval; wait for approval rather than retrying or bypassing it. VERY DANGEROUS no-ask mode is available in the desktop app and would run these actions immediately without approval.';
+      ? 'WARNING: EXTREMELY DANGEROUS FULL-COMPUTER + NO-ASK MODE IS CURRENTLY ACTIVE. File writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, terminal commands, and mutating or unknown Roblox Studio MCP tools execute immediately without local approval. Roblox tools can run Luau, change open places, and may access local assets or Roblox services; remote file actions require explicit absolute paths and can reach anywhere this OS account can access. This active session resets when the user stops the link, rotates the key, changes the local folder, or closes the app; changing the folder returns No-Ask to Ask while full-computer scope remains enabled. Request only actions strictly required by the user and never use destructive commands.'
+      : 'WARNING: VERY DANGEROUS NO-ASK MODE IS CURRENTLY ACTIVE. File writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, terminal commands, and mutating or unknown Roblox Studio MCP tools execute immediately without local approval. Roblox tools can run Luau, change open places, and may access local assets or Roblox services. This active session resets when the user stops the link, rotates the key, changes workspace, or closes the app. Request only actions strictly required by the user and never use destructive commands.'
+    : 'Current mode: file writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, terminal commands, and mutating Roblox Studio MCP tools pause for desktop approval; wait for approval rather than retrying or bypassing it. VERY DANGEROUS no-ask mode is available in the desktop app and would run these actions immediately without approval.';
   const scopeWarning = fullComputerAccess
-    ? `EXTREMELY DANGEROUS FULL-COMPUTER ACCESS IS ENABLED with no remote workspace selected. Every remote file request must include an explicit absolute path; relative paths are rejected. File actions can reach hidden folders and credential files, and requested contents are sent to Arena.ai. Inspect only files directly needed for the user request. Shell commands also require an explicit absolute cwd. ${workspaceRoot ? 'Git and desktop file preview use the separately selected local folder; it does not become the remote file scope.' : 'Git and desktop file preview remain unavailable until the user separately selects a local workspace/repository; that selection does not become the remote file scope.'} Writes still follow the current permission mode. This temporary mode resets when the link stops, the key rotates, a connection attempt fails, or the app closes.`
+    ? `EXTREMELY DANGEROUS FULL-COMPUTER ACCESS IS ENABLED with no remote workspace selected. Every remote file request must include an explicit absolute path; relative paths are rejected. File actions can reach hidden folders and credential files, and requested contents are sent to Arena.ai. Inspect only files directly needed for the user request. Shell commands also require an explicit absolute cwd. ${workspaceRoot ? 'Git and desktop file preview use the separately selected local folder; it does not become the remote file scope.' : 'Git and desktop file preview remain unavailable until the user separately selects a local workspace/repository; that selection does not become the remote file scope.'} Writes still follow the current permission mode. This active session resets when the link stops, the key rotates, a connection attempt fails, or the app closes.`
     : permissionMode === 'ask'
       ? 'File actions are confined to the selected workspace. Connected Roblox Studio tools are a separate capability and are not constrained by that file scope; inspect their input schemas and wait for local approvals. For one exact outside file explicitly named by the user, use the narrow run_command exception in the guide and wait for Ask-mode approval.'
       : 'File actions are confined to the selected workspace. Connected Roblox Studio tools are a separate capability and are not constrained by that file scope; inspect their input schemas and follow the local permission gate. The narrow outside-file run_command exception is unavailable in Read only or No-Ask mode. Do not use shell access to bypass the workspace or a local approval.';
@@ -312,8 +418,8 @@ function arenaInstructions() {
     profilePrompt,
     persistentUserInstructions,
     `Base URL: ${tunnelUrl}\nAuthorization: Bearer ${pairingToken}`,
-    `If authenticated GET /v1/health reports controlPaused:true, stop and wait for the user to resume control in Arena Local. Pause preserves the link/key, cancels pending approvals, cannot interrupt running actions, and allows health checks only. Never retry or bypass a pause. Allowed actions are list_files, read_file, search_text, write_file, edit_file, upload_file, run_command, git_status, git_diff, git_log, git_commit, list_processes, web_search, web_scrape, and roblox_tool when Roblox Studio MCP is connected locally.${webActionInstructions}`,
-    'File actions: list_files lists one folder; read_file reads relevant text; search_text searches relevant text. write_file proposes text content, limited to 256 KB. edit_file applies 1–100 exact-text edits to a text file; each find string must match exactly once unless replaceAll:true is deliberately set. It prepares a complete before/after diff and checks the file has not changed before applying. upload_file transfers standard Base64 bytes to a destination path in the workspace, up to 8 MB; Ask mode shows the destination, byte count, SHA-256 and existing-file checksum before approval. Uploads can overwrite files. In full-computer mode every file path, including edit_file and upload_file, must be an explicit absolute path. File edits and uploads follow the same Ask/Read only/No-Ask gate as writes. Keep upload payloads relevant and never upload secrets unless the user explicitly requests it.',
+    `If authenticated GET /v1/health reports controlPaused:true, stop and wait for the user to resume control in Arena Local. Pause preserves the link/key, cancels pending approvals, cannot interrupt running actions, and allows health checks only. Never retry or bypass a pause. Allowed actions are list_files, read_file, search_text, write_file, edit_file, upload_file, create_folder, copy_file, move_file, rename_file, run_command, git_status, git_diff, git_log, git_commit, list_processes, web_search, web_scrape, and roblox_tool when Roblox Studio MCP is connected locally.${webActionInstructions}`,
+    'File actions: list_files lists one folder; read_file reads relevant text; search_text searches relevant text. write_file proposes text content, limited to 256 KB. edit_file applies 1–100 exact-text edits to a text file; each find string must match exactly once unless replaceAll:true is deliberately set. It prepares a complete before/after diff and checks that the file has not changed before applying. upload_file transfers canonical standard Base64 bytes to a destination path, up to 50 MB per file; Ask mode shows the destination, byte count, SHA-256, and any existing-file checksum before approval. Uploads may overwrite their destination. create_folder accepts args.path, creates one folder only when its parent exists, and refuses existing paths. copy_file, move_file, and rename_file accept args.sourcePath and args.destinationPath, operate on regular files only, refuse existing destinations, and show the exact paths, source byte count, and SHA-256 before one-time local approval. rename_file stays in the same folder; use move_file to change folders. Source and destination state are rechecked after review. In full-computer mode every file path, including both paths for copy/move/rename, must be an explicit absolute path. File changes follow the Ask/Read only/No-Ask gate; No-Ask bypasses per-action approval. Keep upload payloads relevant and never upload secrets unless the user explicitly requests it.',
     'run_command accepts the exact shell command with no Arena Local-specific command-character cap. The JSON request body remains bounded, and commands still run with the user’s OS permissions, a 30-second execution timeout, and capped output. In full-computer mode it also needs an explicit absolute cwd. It is not sandboxed; request only commands strictly needed for the user task. In Ask mode wait for local approval.',
     'Use git_status for branch/change summaries, git_diff for capped staged-only changes, git_log for up to 50 recent subjects, and list_processes for executable names and PIDs only (never command-line arguments). Git requires the local toggle and a separately selected repository root; protected credential/build paths are hidden. Status and commit disable configured clean/process filters; files relying on filters may appear modified. git_commit commits only staged changes after complete local diff review, disables hooks/signing, never pushes, requires one-time approval in Ask, is blocked in Read only, and follows the local No-Ask flow. GitHub pushes are local-only control-center actions requiring a preview and native confirmation; the PAT is never sent to Arena or placed in a URL/config/command argument.',
     'For Roblox Studio work, first GET /v1/roblox/tools and inspect the entire live response. Require HTTP 200 and connected:true; use every exact tool name, inputSchema and permission returned. If disconnected, errored or empty, report that state and ask the user to connect Studio locally; never guess or use file/shell access to bypass it. Call list_roblox_studios to choose the intended instance, then include its non-empty studio_id on every Studio-targeted call. execute_luau also needs datamodel_type (Edit, Client, or Server) and code. Known read-only tools may run in Read only; mutating or unknown tools require local approval in Ask, are blocked in Read only, and may run immediately in No-Ask. Studio tools can run Luau, access assets/services, and change open places.',
@@ -351,7 +457,7 @@ async function confirmNoAskMode() {
   const first = await dialog.showMessageBox(mainWindow, {
     type: 'warning',
     title: 'VERY DANGEROUS: no-ask mode',
-    message: 'Text writes/edits, binary uploads, Git commits, terminal commands, and mutating Roblox Studio MCP tools will run without approval.',
+    message: 'Text writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, terminal commands, and mutating Roblox Studio MCP tools will run without approval.',
     detail: 'Arena can overwrite or exactly edit workspace files, upload binary files over existing destinations, commit staged Git changes, run shell commands with your normal OS-user privileges, and—if Roblox Studio MCP is connected—run Luau or change open Roblox places. Shell commands can access files outside the selected folder. The Git action commits staged changes locally, disables hooks/signing, and never pushes. Anyone holding the pairing key can trigger these actions until you stop the link or rotate the key. Data loss or unintended game changes are possible.',
     buttons: ['Cancel', 'Continue to final confirmation'],
     defaultId: 0,
@@ -363,7 +469,7 @@ async function confirmNoAskMode() {
     type: 'warning',
     title: 'Final confirmation',
     message: 'Enable no-ask mode?',
-    detail: 'This mode remains active only until you stop the remote connection, rotate the pairing key, choose a different workspace, or close Arena Local. The app will not pause for individual text writes/edits, binary uploads, Git commits, or shell commands.',
+    detail: 'This mode remains active only until you stop the remote connection, rotate the pairing key, choose a different workspace, or close Arena Local. The app will not pause for individual text writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, or shell commands.',
     buttons: ['Keep Ask mode', 'Enable no-ask'],
     defaultId: 0,
     cancelId: 0,
@@ -427,7 +533,7 @@ async function runFullComputerNoAskUnlockFlow() {
     type: 'warning',
     title: 'EXTREMELY DANGEROUS · FULL COMPUTER + NO-ASK',
     message: FULL_NO_ASK_WARNING,
-    detail: 'This combines unrestricted file-tool scope with automatic text writes/edits, binary uploads, Git commits, shell commands, and mutating Roblox Studio MCP tools. Reads can expose private data and credentials to Arena.ai; uploads can overwrite destinations, shell commands run as your OS account, and Studio tools can run Luau or change open places without per-action approval. This is not a sandbox and may permanently destroy data or alter a game. The next step requires a local slide-to-unlock and a final native confirmation. Use only a disposable test computer you are willing to lose.',
+    detail: 'This combines unrestricted file-tool scope with automatic text writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, shell commands, and mutating Roblox Studio MCP tools. Reads can expose private data and credentials to Arena.ai; uploads can overwrite destinations, shell commands run as your OS account, and Studio tools can run Luau or change open places without per-action approval. This is not a sandbox and may permanently destroy data or alter a game. The next step requires a local slide-to-unlock and a final native confirmation. Use only a disposable test computer you are willing to lose.',
     buttons: ['Cancel', 'I understand — continue to local unlock'],
     defaultId: 0,
     cancelId: 0,
@@ -459,7 +565,7 @@ async function confirmCombinedFullNoAskStart() {
     type: 'warning',
     title: 'FINAL LINK WARNING · EXTREMELY DANGEROUS',
     message: FULL_NO_ASK_WARNING,
-    detail: 'Starting this public HTTPS tunnel exposes full-computer file reads, unapproved text writes/edits, binary uploads, Git commits, shell commands, and mutating Roblox Studio MCP tools to anyone holding the pairing key. Uploads may overwrite files; Studio tools can run Luau and change open places; the OS account is not sandboxed. Only start on a disposable test computer with no personal files or credentials. Stop the link immediately when finished.',
+    detail: 'Starting this public HTTPS tunnel exposes full-computer file reads, unapproved text writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, shell commands, and mutating Roblox Studio MCP tools to anyone holding the pairing key. Uploads may overwrite files; Studio tools can run Luau and change open places; the OS account is not sandboxed. Only start on a disposable test computer with no personal files or credentials. Stop the link immediately when finished.',
     buttons: ['Cancel connection', 'Start FULL PC + NO-ASK link'],
     defaultId: 0,
     cancelId: 0,
@@ -513,15 +619,30 @@ async function startLocalApi() {
 
 async function startTunnel() {
   if (finishingQuit) throw new Error('Arena Local is closing.');
+  if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before starting the remote link.');
   if (combinedAccessUnlockStarting || combinedAccessUnlockChallenge) throw new Error('Finish or cancel the local combined-mode unlock before starting the remote link.');
-  if (fullComputerAccess && permissionMode === 'no-ask' && !fullComputerNoAskAuthorized) {
-    throw new Error('The local safety unlock confirmation is required for full-computer No-Ask mode.');
-  }
   if (tunnelStopPromise) await tunnelStopPromise;
   if (tunnelListener) return snapshot();
   if (tunnelStartPromise) {
     await tunnelStartPromise;
     return snapshot();
+  }
+  if (needsFullComputerNoAskUnlockForSavedNoAskDefault({
+    defaults: dangerousModeDefaults,
+    consentVersion: dangerousModeDefaultsConsentVersion,
+    fullComputerAccess,
+    fullComputerNoAskAuthorized,
+  })) {
+    throw new Error('No-Ask is saved as a default, but full-computer access is session-only. Select No-Ask locally and complete the slide-to-unlock, or save both defaults in Settings before connecting.');
+  }
+  if (hasConfiguredDangerousModeDefaults()) {
+    applySavedDangerousModeDefaults({ force: true, disableUnselected: false });
+    api?.cancelPendingChanges('Saved dangerous-mode defaults were applied before starting a new remote connection.');
+    api?.clearApprovedActions();
+    publishState();
+  }
+  if (fullComputerAccess && permissionMode === 'no-ask' && !fullComputerNoAskAuthorized) {
+    throw new Error('The local safety unlock confirmation is required for full-computer No-Ask mode.');
   }
   if (tunnelProvider === 'ngrok' && !ngrokAuthtoken) throw new Error('Add your ngrok authtoken first. It stays on this computer.');
   if (!apiPort) throw new Error('The local bridge is still starting. Try again in a moment.');
@@ -532,7 +653,11 @@ async function startTunnel() {
     let listener = null;
     try {
       if (fullComputerAccess && permissionMode === 'no-ask') {
-        if (!(await confirmCombinedFullNoAskStart())) throw new Error('The full-computer No-Ask connection was cancelled.');
+        const savedCombinedDefaults = dangerousModeDefaultsConsentVersion === DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION
+          && dangerousModeDefaults.fullComputerAccessDefault && dangerousModeDefaults.noAskModeDefault;
+        if (!savedCombinedDefaults && !(await confirmCombinedFullNoAskStart())) {
+          throw new Error('The full-computer No-Ask connection was cancelled.');
+        }
         if (!fullComputerAccess || permissionMode !== 'no-ask' || !fullComputerNoAskAuthorized) {
           throw new Error('The combined access state changed. No remote connection was started.');
         }
@@ -752,27 +877,69 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('arena:save-settings', async (event, input) => {
     assertTrustedUiEvent(event);
+    if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before saving settings.');
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Settings must be an object.');
-    const allowedSettings = new Set(['arenaPersonalization', 'arenaChatAutoLoad', 'appearancePreferences']);
+    const allowedSettings = new Set(['arenaPersonalization', 'arenaChatAutoLoad', 'appearancePreferences', 'dangerousModeDefaults']);
     const unexpected = Object.keys(input).find((key) => !allowedSettings.has(key));
     if (unexpected) throw new Error(`Unknown settings field: ${unexpected}`);
     if (typeof input.arenaChatAutoLoad !== 'boolean') throw new Error('Automatic Arena chat loading must be a boolean.');
 
     const nextPersonalization = normalizeArenaPersonalization(input.arenaPersonalization);
     const nextAppearance = normalizeAppearancePreferences(input.appearancePreferences);
-    const previous = { arenaPersonalization, arenaChatAutoLoad, appearancePreferences };
+    const requestedDefaults = input.dangerousModeDefaults === undefined
+      ? { ...dangerousModeDefaults }
+      : normalizeDangerousModeDefaults(input.dangerousModeDefaults);
+    let nextDangerousModeDefaults = requestedDefaults;
+    let nextConsentVersion = dangerousModeDefaultsConsentVersion;
+    let dangerousDefaultsConsentCancelled = false;
+    const needsFirstSetupConsent = (requestedDefaults.fullComputerAccessDefault || requestedDefaults.noAskModeDefault)
+      && dangerousModeDefaultsConsentVersion !== DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION;
+    const requestedDefaultsChanged = JSON.stringify(requestedDefaults) !== JSON.stringify(dangerousModeDefaults);
+    if (requestedDefaultsChanged && (tunnelListener || tunnelStartPromise || tunnelStopPromise
+      || [...(api?.getTasks() || [])].some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status)))) {
+      throw new Error('Stop the remote connection and finish all active requests before changing dangerous-mode defaults.');
+    }
+    if (needsFirstSetupConsent) {
+      const consented = await confirmDangerousModeDefaultsSetup(requestedDefaults);
+      if (consented) nextConsentVersion = DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION;
+      else {
+        nextDangerousModeDefaults = { ...dangerousModeDefaults };
+        dangerousDefaultsConsentCancelled = true;
+      }
+    }
+    const dangerousDefaultsChanged = JSON.stringify(nextDangerousModeDefaults) !== JSON.stringify(dangerousModeDefaults);
+    const previous = {
+      arenaPersonalization,
+      arenaChatAutoLoad,
+      appearancePreferences,
+      dangerousModeDefaults,
+      dangerousModeDefaultsConsentVersion,
+    };
     arenaPersonalization = nextPersonalization;
     arenaChatAutoLoad = input.arenaChatAutoLoad;
     appearancePreferences = nextAppearance;
+    dangerousModeDefaults = { ...nextDangerousModeDefaults };
+    dangerousModeDefaultsConsentVersion = nextConsentVersion;
     try {
       await savePreferences();
     } catch (error) {
-      ({ arenaPersonalization, arenaChatAutoLoad, appearancePreferences } = previous);
+      ({
+        arenaPersonalization,
+        arenaChatAutoLoad,
+        appearancePreferences,
+        dangerousModeDefaults,
+        dangerousModeDefaultsConsentVersion,
+      } = previous);
       publishState();
       throw error;
     }
+    if (dangerousDefaultsChanged) {
+      applySavedDangerousModeDefaults({ force: true });
+      api?.cancelPendingChanges('Dangerous-mode defaults changed locally.');
+      api?.clearApprovedActions();
+    }
     publishState();
-    return snapshot();
+    return { ...snapshot(), dangerousModeDefaultsConsentCancelled };
   });
   ipcMain.handle('arena:set-git-integration-enabled', async (event, enabled) => {
     assertTrustedUiEvent(event);
@@ -1129,7 +1296,7 @@ function registerIpcHandlers() {
         message: fullComputerNoAsk
           ? 'Resume remote control with full-computer access and No-Ask mode?'
           : 'Resume remote control with No-Ask mode?',
-        detail: `Resuming re-enables requests from anyone holding the existing pairing key. ${fullComputerNoAsk ? 'File reads can expose private files and credentials; text writes/edits, binary uploads, Git commits, and shell commands run without per-action approval.' : 'Text writes/edits, binary uploads, Git commits, shell commands, and mutating or unknown Roblox Studio tools run without per-action approval.'} The current link and pairing key will stay unchanged. Pending approvals were cancelled when control was paused; actions already running may finish.`,
+        detail: `Resuming re-enables requests from anyone holding the existing pairing key. ${fullComputerNoAsk ? 'File reads can expose private files and credentials; text writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, and shell commands run without per-action approval.' : 'Text writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, shell commands, and mutating or unknown Roblox Studio tools run without per-action approval.'} The current link and pairing key will stay unchanged. Pending approvals were cancelled when control was paused; actions already running may finish.`,
         buttons: ['Keep control paused', 'Resume No-Ask control'],
         defaultId: 0,
         cancelId: 0,
@@ -1172,6 +1339,7 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('arena:rotate-pairing-token', async (event) => {
     assertTrustedUiEvent(event);
+    if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before rotating the pairing key.');
     clearFullComputerAccess();
     pairingToken = createPairingToken();
     api?.cancelPendingChanges('Pairing token rotated by the user.');
@@ -1227,6 +1395,7 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('arena:set-full-computer-access', async (event, enabled) => {
     assertTrustedUiEvent(event);
+    if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before changing file scope.');
     if (typeof enabled !== 'boolean') throw new Error('Full-computer access must be enabled or disabled.');
     if (enabled === fullComputerAccess) return snapshot();
     if (tunnelListener || tunnelStartPromise || tunnelStopPromise) {
@@ -1300,7 +1469,7 @@ function registerIpcHandlers() {
       type: 'warning',
       title: 'FINAL CONFIRMATION · EXTREMELY DANGEROUS',
       message: FULL_NO_ASK_WARNING,
-      detail: 'You are about to expose full-computer file access plus automatic text writes/edits, binary uploads, Git commits, shell commands, and mutating Roblox Studio MCP tools to the next Arena connection. Studio tools can run Luau and change open places; nothing is sandboxed from this OS account. A copied pairing key can trigger actions until you stop the link or rotate the key. This setting is temporary and will not survive a connection stop or app restart.',
+      detail: 'You are about to expose full-computer file access plus automatic text writes/edits, binary uploads, folder creation, file copies/moves/renames, Git commits, shell commands, and mutating Roblox Studio MCP tools to the next Arena connection. Studio tools can run Luau and change open places; nothing is sandboxed from this OS account. A copied pairing key can trigger actions until you stop the link or rotate the key. This setting is temporary and will not survive a connection stop or app restart.',
       buttons: [keepModeLabel, 'Enable FULL PC + NO-ASK'],
       defaultId: 0,
       cancelId: 0,
@@ -1328,6 +1497,7 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('arena:set-permission-mode', async (event, mode) => {
     assertTrustedUiEvent(event);
+    if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before changing permission mode.');
     if (!['ask', 'read-only', 'no-ask'].includes(mode)) throw new Error('Unsupported permission mode.');
     if (mode === 'no-ask' && fullComputerAccess) {
       throw new Error('Use the local slide-to-unlock and final confirmation flow to combine full-computer access with No-Ask.');
@@ -1359,6 +1529,7 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('arena:choose-workspace', async (event) => {
     assertTrustedUiEvent(event);
+    if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before changing workspace settings.');
     if (tunnelListener || tunnelStartPromise || tunnelStopPromise) throw new Error('Stop the remote connection before changing the local workspace.');
     const active = api?.getTasks().some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
     if (active) throw new Error('Wait for active requests to finish before changing the local workspace.');

@@ -4,11 +4,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import {
+  MAX_UPLOAD_FILE_BYTES,
+  copyWorkspaceFile,
+  createWorkspaceFolder,
   listWorkspace,
+  moveWorkspaceFile,
   prepareWorkspaceEdit,
+  previewWorkspaceFileOperation,
+  previewWorkspaceFolder,
   previewWorkspaceUpload,
   previewWorkspaceWrite,
   readForAgent,
+  renameWorkspaceFile,
   runWorkspaceCommand,
   resolveWorkspaceRoot,
   resolveWorkspacePath,
@@ -132,6 +139,164 @@ test('binary uploads are byte-preserving, size-bounded, and bind approval to the
     /changed after you reviewed the upload/i,
   );
   await assert.rejects(previewWorkspaceUpload(root, '.env', binary), /protected/i);
+});
+
+test('per-file uploads are capped at 50 MiB', () => {
+  assert.equal(MAX_UPLOAD_FILE_BYTES, 50 * 1024 * 1024);
+});
+
+test('folder creation previews one new folder and never replaces an existing path', async (t) => {
+  const { root } = await makeWorkspace(t);
+  await fs.mkdir(path.join(root, 'parent'));
+  const preview = await previewWorkspaceFolder(root, 'parent/new-folder');
+  assert.equal(preview.path, 'parent/new-folder');
+  assert.equal(preview.parentPath, 'parent');
+  assert.equal(preview.exists, false);
+  assert.deepEqual(preview.expectedWriteState, { exists: false, targetPath: 'parent/new-folder' });
+  await assert.rejects(fs.access(path.join(root, 'parent', 'new-folder')), { code: 'ENOENT' });
+
+  const created = await createWorkspaceFolder(root, 'parent/new-folder', preview.expectedWriteState);
+  assert.equal(created.created, true);
+  assert.equal((await fs.stat(path.join(root, 'parent', 'new-folder'))).isDirectory(), true);
+  await assert.rejects(previewWorkspaceFolder(root, 'parent/new-folder'), /already exists/i);
+  await assert.rejects(createWorkspaceFolder(root, 'parent/new-folder'), /already exists/i);
+  await assert.rejects(previewWorkspaceFolder(root, 'missing-parent/child'), /does not exist/i);
+
+  const stalePreview = await previewWorkspaceFolder(root, 'parent/stale-folder');
+  await fs.mkdir(path.join(root, 'parent', 'stale-folder'));
+  await assert.rejects(
+    createWorkspaceFolder(root, 'parent/stale-folder', stalePreview.expectedWriteState),
+    /changed after approval/i,
+  );
+});
+
+test('file copy, move, and rename previews bind the source checksum and refuse destination overwrites', async (t) => {
+  const { root } = await makeWorkspace(t);
+  await fs.mkdir(path.join(root, 'archive'));
+  const source = Buffer.from([0, 255, 1, 128, 65, 0]);
+  await fs.writeFile(path.join(root, 'artifact.bin'), source);
+
+  const copyPreview = await previewWorkspaceFileOperation(root, 'copy', {
+    sourcePath: 'artifact.bin',
+    destinationPath: 'archive/copied.bin',
+  });
+  assert.equal(copyPreview.sourcePath, 'artifact.bin');
+  assert.equal(copyPreview.destinationPath, 'archive/copied.bin');
+  assert.equal(copyPreview.sourceBytes, source.byteLength);
+  assert.match(copyPreview.sourceSha256, /^[a-f0-9]{64}$/);
+  assert.equal(copyPreview.destinationExists, false);
+  assert.deepEqual(copyPreview.expectedWriteState.destinationExists, false);
+  const copied = await copyWorkspaceFile(root, 'artifact.bin', 'archive/copied.bin', copyPreview.expectedWriteState);
+  assert.equal(copied.copied, true);
+  assert.equal(copied.sha256, copyPreview.sourceSha256);
+  assert.deepEqual(await fs.readFile(path.join(root, 'archive', 'copied.bin')), source);
+  await assert.rejects(
+    copyWorkspaceFile(root, 'artifact.bin', 'archive/copied.bin'),
+    /already exists.*never overwritten/i,
+  );
+
+  await fs.writeFile(path.join(root, 'stale.bin'), 'before');
+  const stalePreview = await previewWorkspaceFileOperation(root, 'copy', {
+    sourcePath: 'stale.bin',
+    destinationPath: 'archive/stale-copy.bin',
+  });
+  await fs.writeFile(path.join(root, 'stale.bin'), 'changed');
+  await assert.rejects(
+    copyWorkspaceFile(root, 'stale.bin', 'archive/stale-copy.bin', stalePreview.expectedWriteState),
+    /source file changed after you reviewed/i,
+  );
+  await assert.rejects(fs.access(path.join(root, 'archive', 'stale-copy.bin')), { code: 'ENOENT' });
+
+  const movePreview = await previewWorkspaceFileOperation(root, 'move', {
+    sourcePath: 'artifact.bin',
+    destinationPath: 'archive/moved.bin',
+  });
+  const moved = await moveWorkspaceFile(root, 'artifact.bin', 'archive/moved.bin', movePreview.expectedWriteState);
+  assert.equal(moved.moved, true);
+  assert.deepEqual(await fs.readFile(path.join(root, 'archive', 'moved.bin')), source);
+  await assert.rejects(fs.access(path.join(root, 'artifact.bin')), { code: 'ENOENT' });
+
+  const renamePreview = await previewWorkspaceFileOperation(root, 'rename', {
+    sourcePath: 'archive/moved.bin',
+    destinationPath: 'archive/renamed.bin',
+  });
+  const renamed = await renameWorkspaceFile(root, 'archive/moved.bin', 'archive/renamed.bin', renamePreview.expectedWriteState);
+  assert.equal(renamed.renamed, true);
+  assert.equal(renamed.destinationPath, 'archive/renamed.bin');
+  assert.deepEqual(await fs.readFile(path.join(root, 'archive', 'renamed.bin')), source);
+  await assert.rejects(fs.access(path.join(root, 'archive', 'moved.bin')), { code: 'ENOENT' });
+  await fs.mkdir(path.join(root, 'other'));
+  await assert.rejects(previewWorkspaceFileOperation(root, 'rename', {
+    sourcePath: 'archive/renamed.bin',
+    destinationPath: 'other/renamed.bin',
+  }), /same folder/i);
+  await assert.rejects(previewWorkspaceFileOperation(root, 'copy', {
+    sourcePath: 'archive',
+    destinationPath: 'archive/directory-copy',
+  }), /regular files only/i);
+  await assert.rejects(previewWorkspaceFileOperation(root, 'copy', {
+    sourcePath: '.env',
+    destinationPath: 'archive/secret-copy',
+  }), /protected/i);
+});
+
+test('full-computer folder and file previews reject symlink retargeting before approval execution', async (t) => {
+  const { parent, root } = await makeWorkspace(t);
+  const firstDirectory = path.join(parent, 'external-first');
+  const secondDirectory = path.join(parent, 'external-second');
+  await fs.mkdir(firstDirectory);
+  await fs.mkdir(secondDirectory);
+  const firstSource = path.join(firstDirectory, 'source.bin');
+  const secondSource = path.join(secondDirectory, 'source.bin');
+  await fs.writeFile(firstSource, 'same source bytes');
+  await fs.writeFile(secondSource, 'same source bytes');
+
+  const sourceLink = path.join(parent, 'source-link.bin');
+  try {
+    await fs.symlink(firstSource, sourceLink);
+  } catch (error) {
+    if (['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) return t.skip('Symlinks are unavailable in this environment.');
+    throw error;
+  }
+  const sourceDestination = path.join(parent, 'source-copy.bin');
+  const sourcePreview = await previewWorkspaceFileOperation(root, 'copy', {
+    sourcePath: sourceLink,
+    destinationPath: sourceDestination,
+  }, { fullComputerAccess: true });
+  await fs.unlink(sourceLink);
+  await fs.symlink(secondSource, sourceLink);
+  await assert.rejects(
+    copyWorkspaceFile(root, sourceLink, sourceDestination, sourcePreview.expectedWriteState, { fullComputerAccess: true }),
+    /source or destination path changed after you reviewed/i,
+  );
+  await assert.rejects(fs.access(sourceDestination), { code: 'ENOENT' });
+
+  const directoryLink = path.join(parent, 'directory-link');
+  await fs.symlink(firstDirectory, directoryLink, process.platform === 'win32' ? 'junction' : 'dir');
+  const folderPreview = await previewWorkspaceFolder(root, path.join(directoryLink, 'new-folder'), { fullComputerAccess: true });
+  await fs.unlink(directoryLink);
+  await fs.symlink(secondDirectory, directoryLink, process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(
+    createWorkspaceFolder(root, path.join(directoryLink, 'new-folder'), folderPreview.expectedWriteState, { fullComputerAccess: true }),
+    /folder path changed after approval/i,
+  );
+  await assert.rejects(fs.access(path.join(firstDirectory, 'new-folder')), { code: 'ENOENT' });
+  await assert.rejects(fs.access(path.join(secondDirectory, 'new-folder')), { code: 'ENOENT' });
+
+  const destinationLink = path.join(parent, 'destination-link');
+  await fs.symlink(firstDirectory, destinationLink, process.platform === 'win32' ? 'junction' : 'dir');
+  const destinationPreview = await previewWorkspaceFileOperation(root, 'copy', {
+    sourcePath: firstSource,
+    destinationPath: path.join(destinationLink, 'destination-copy.bin'),
+  }, { fullComputerAccess: true });
+  await fs.unlink(destinationLink);
+  await fs.symlink(secondDirectory, destinationLink, process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(
+    copyWorkspaceFile(root, firstSource, path.join(destinationLink, 'destination-copy.bin'), destinationPreview.expectedWriteState, { fullComputerAccess: true }),
+    /source or destination path changed after you reviewed/i,
+  );
+  await assert.rejects(fs.access(path.join(firstDirectory, 'destination-copy.bin')), { code: 'ENOENT' });
+  await assert.rejects(fs.access(path.join(secondDirectory, 'destination-copy.bin')), { code: 'ENOENT' });
 });
 
 test('shell commands longer than 2,000 characters are not rejected by an app-level character limit', async (t) => {

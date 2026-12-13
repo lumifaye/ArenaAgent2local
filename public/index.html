@@ -61,10 +61,10 @@
       <div class="sidebar-security">
         <div class="security-icon">◇</div>
         <strong>Local permission gate</strong>
-        <p id="sidebarSecurityCopy">Arena can only request scoped actions. Text writes/edits, binary uploads, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
+        <p id="sidebarSecurityCopy">Arena can request scoped actions. In Ask mode, text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
       </div>
       <button class="settings-launcher" id="openSettingsBtn" type="button" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsDialog"><span class="settings-launcher-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
-      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.26</span></div>
+      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.27</span></div>
     </aside>
 
     <button class="chat-focus-peek" id="chatFocusPeekBtn" type="button" aria-label="Open Arena Local quick controls" aria-controls="chatFocusDrawer" aria-expanded="false" title="Open Arena Local quick controls"><span aria-hidden="true">›</span></button>
@@ -133,8 +133,8 @@
 
       <div class="content-grid">
         <section class="primary-column">
-          <div class="full-computer-access-banner" id="fullComputerAccessBanner" role="alert" hidden><span class="full-access-banner-icon">‼</span><div><strong id="fullComputerAccessBannerTitle">EXTREMELY DANGEROUS · FULL-COMPUTER ACCESS ACTIVE</strong><p id="fullComputerAccessBannerCopy">Arena can list, read, search, and request text writes/edits or binary uploads anywhere this OS account can access, including private and credential files. Requested contents can be sent to Arena.ai. Ask mode still requires local approval for changes. Stop the remote link to disable this mode and rotate the pairing key.</p></div></div>
-          <div class="danger-mode-banner" id="dangerModeBanner" role="alert" hidden><span class="danger-banner-icon">!</span><div><strong id="dangerModeTitle">VERY DANGEROUS · NO-ASK MODE ACTIVE</strong><p id="dangerModeCopy">Arena text writes/edits, binary uploads, Git commits, and terminal commands execute immediately. Shell commands can reach files outside the selected workspace. Stop the link, rotate the key, choose a different folder, switch to Ask or Read only, or close Arena Local to disable this mode.</p></div></div>
+          <div class="full-computer-access-banner" id="fullComputerAccessBanner" role="alert" hidden><span class="full-access-banner-icon">‼</span><div><strong id="fullComputerAccessBannerTitle">EXTREMELY DANGEROUS · FULL-COMPUTER ACCESS ACTIVE</strong><p id="fullComputerAccessBannerCopy">Arena can list, read, search, create folders, copy/move/rename files, and request text writes/edits or binary uploads anywhere this OS account can access, including private and credential files. Requested contents can be sent to Arena.ai. Ask mode still requires approval for changes; Read only blocks mutations. Stop the remote link to disable this mode and rotate the pairing key.</p></div></div>
+          <div class="danger-mode-banner" id="dangerModeBanner" role="alert" hidden><span class="danger-banner-icon">!</span><div><strong id="dangerModeTitle">VERY DANGEROUS · NO-ASK MODE ACTIVE</strong><p id="dangerModeCopy">Arena text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, terminal commands, and mutating Roblox Studio tools execute immediately. Shell commands can reach files outside the selected workspace. Stop the link, rotate the key, choose a different folder, switch to Ask or Read only, or close Arena Local to disable this mode.</p></div></div>
           <div class="live-ask" id="liveAskBanner" role="status" aria-live="polite" hidden>
             <div class="live-ask-main">
               <span class="live-ask-pulse" aria-hidden="true"></span>
@@ -197,7 +197,7 @@
               <div class="link-actions"><div class="key-hint"><span class="key-dot"></span> Pairing key ending in <strong id="pairingHint">••••••</strong><button class="text-button" id="rotatePairingBtn" type="button">Rotate key</button></div><div class="link-control-actions"><button class="secondary-button" id="pauseControlBtn" type="button" aria-pressed="false">Pause control</button><button class="danger-text-button" id="stopTunnelBtn" type="button">Stop connection</button></div></div>
               <p class="control-pause-notice" id="controlPauseNotice" role="status" aria-live="polite" hidden>Remote control is paused on this computer. The HTTPS link and pairing key are unchanged; health checks still work, but other requests are blocked. Pending approvals are cancelled. Actions already running may finish.</p>
             </div>
-            <div class="bridge-disclaimer"><span>!</span><p id="bridgeDisclaimerCopy">The bearer key lets Arena read files in this workspace. Rotate or stop the link to revoke it. Text writes/edits, binary uploads, Git commits, and shell commands pause for desktop approval. Web search and scraping start disabled and require native confirmation to enable.</p></div>
+            <div class="bridge-disclaimer"><span>!</span><p id="bridgeDisclaimerCopy">The bearer key lets Arena read files in this workspace. Rotate or stop the link to revoke it. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and changing Roblox Studio tools pause for desktop approval in Ask mode. Web search and scraping start disabled and require native confirmation to enable.</p></div>
           </section>
 
           <section class="chat-card panel" id="chat" aria-labelledby="chatTitle">
@@ -336,7 +336,7 @@
 
           <section class="approval-section" id="approvals">
             <div class="section-title-row"><div><span class="section-eyebrow">LOCAL ACTION GATE</span><h2>Approval queue</h2></div><span class="approval-count" id="approvalCount">0</span></div>
-            <div class="approval-queue" id="approvalQueue"><div class="empty-state"><span class="empty-orbit">◇</span><div><strong>Nothing needs approval</strong><p>When Arena requests a text write/edit, binary upload, Git commit, terminal command, or changing Roblox Studio tool, review it here first.</p></div></div></div>
+            <div class="approval-queue" id="approvalQueue"><div class="empty-state"><span class="empty-orbit">◇</span><div><strong>Nothing needs approval</strong><p>When Arena requests a text write/edit, binary upload, folder creation, file copy/move/rename, Git commit, terminal command, or changing Roblox Studio tool, review it here first.</p></div></div></div>
           </section>
 
           <section class="activity-section" id="activity">
@@ -359,7 +359,7 @@
             <div class="inspector-heading"><div><span class="section-eyebrow">PERMISSION MODE</span><h2>Your rules</h2></div><span class="permission-shield">◇</span></div>
             <label for="permissionMode" class="select-label">Changes from Arena</label>
             <div class="select-wrap"><select id="permissionMode"><option value="ask">Ask before changes</option><option value="read-only">Read only</option><option value="no-ask">No approval — VERY DANGEROUS</option></select><span>⌄</span></div>
-            <p id="permissionDescription" class="permission-description">Reads and Git/process inspection are available. Text writes/edits, binary uploads, Git commits, and commands pause for approval.</p>
+            <p id="permissionDescription" class="permission-description">Reads and Git/process inspection are available. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, and commands pause for approval.</p>
             <div class="permission-list">
               <div><span class="permission-check allowed">✓</span><span>List, read, search files</span><b id="readRule">ALLOW</b></div>
               <div><span class="permission-check ask">!</span><span>Write files, commit Git, or run commands</span><b id="changeRule">ASK</b></div>
@@ -387,8 +387,22 @@
 
   <dialog class="file-dialog settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
     <div class="dialog-header"><div><span class="section-eyebrow">LOCAL APP PREFERENCES</span><h2 id="settingsTitle">Settings</h2></div><button class="icon-button" id="closeSettingsBtn" type="button" aria-label="Close settings">×</button></div>
-    <p class="settings-intro">Profile details, style preferences, instructions, and appearance are saved in this app’s private user settings. They are included in the generated prompt when you copy it; paste a fresh prompt into each new Arena conversation. They are not stored in this repository or automatically added to Arena’s saved instructions.</p>
+    <p class="settings-intro">Profile details, style preferences, instructions, appearance, and dangerous-mode defaults are saved in this app’s private user settings. Profile information is included in the generated prompt when you copy it; paste a fresh prompt into each new Arena conversation. Dangerous-mode defaults are separate local controls and are never included in that prompt. These preferences are not stored in this repository or automatically added to Arena’s saved instructions.</p>
     <div class="settings-grid">
+      <section class="settings-section settings-dangerous-defaults" aria-labelledby="dangerousDefaultsTitle">
+        <div><span class="section-eyebrow">PERSISTENT HIGH-RISK DEFAULTS · LOCAL ONLY</span><h3 id="dangerousDefaultsTitle">Full-computer &amp; No-Ask defaults</h3></div>
+        <p class="dangerous-defaults-lede"><strong>EXTREMELY DANGEROUS.</strong> Checked modes turn on immediately when saved, re-enable automatically when Arena Local opens and when a new remote connection starts, and do not show another ten-warning sequence. If only No-Ask is saved and you enable Full-computer access for a session, use the local slide-to-unlock before connecting; save both defaults for automatic combined activation. These choices are stored only in this app’s local settings. Changing defaults requires the remote link stopped and all requests finished.</p>
+        <div class="dangerous-default-toggles">
+          <label class="settings-check-row" for="fullComputerDefaultToggle"><input id="fullComputerDefaultToggle" type="checkbox"><span><strong>Automatically enable full-computer access</strong><small>Removes the selected-workspace boundary for remote file tools. Requests need explicit absolute paths; reads may include hidden and credential files.</small></span></label>
+          <label class="settings-check-row" for="noAskDefaultToggle"><input id="noAskDefaultToggle" type="checkbox"><span><strong>Automatically enable No-Ask</strong><small>Runs writes, edits, uploads, folder/file operations, Git commits, shell commands, and mutating Studio tools without per-action approval.</small></span></label>
+        </div>
+        <div class="dangerous-defaults-status" id="dangerousDefaultsStatus" role="status" aria-live="polite"></div>
+        <div class="dangerous-defaults-warning-list">
+          <h4>Read these ten warnings before enabling either default</h4>
+          <ol id="dangerousDefaultsWarnings"><li>Loading the local safety warnings…</li></ol>
+        </div>
+      </section>
+
       <section class="settings-section settings-profile" aria-labelledby="settingsProfileTitle">
         <div><span class="section-eyebrow">ARENA PERSONALIZATION</span><h3 id="settingsProfileTitle">Your profile &amp; instructions</h3></div>
         <p>These details are included in the generated Arena prompt when you choose “Copy Arena setup prompt.” Keep them useful and non-sensitive.</p>
@@ -436,7 +450,7 @@
         <div class="git-token-status" id="githubTokenStatus" role="status" aria-live="polite">No GitHub token saved.</div>
       </section>
     </div>
-    <div class="settings-actions"><span id="settingsSaveStatus" role="status" aria-live="polite">Profile, chat, and appearance save when you press Save. Integration and token controls save separately.</span><button class="secondary-button" id="saveSettingsBtn" type="button">Save settings</button></div>
+    <div class="settings-actions"><span id="settingsSaveStatus" role="status" aria-live="polite">Profile, chat, appearance, and dangerous-mode defaults save when you press Save. Integrations and tokens save separately.</span><button class="secondary-button" id="saveSettingsBtn" type="button">Save settings</button></div>
   </dialog>
 
   <dialog class="file-dialog" id="fileDialog" aria-labelledby="fileDialogTitle">
@@ -458,7 +472,7 @@
     <div class="combined-unlock-top"><span>LOCAL-ONLY SAFETY LOCK</span><b>EXTREMELY DANGEROUS</b></div>
     <h2 id="fullNoAskUnlockTitle">Full computer + No-Ask</h2>
     <p class="combined-warning-quote" id="fullNoAskWarningText">you are SERIOUSLY playing with fire right now. please do NOT use this on a main computer and instead ONLY use this on a computer you do NOT care about at all. I'm serious. like. really serious. PLEASE. LISTEN. this setting is for purely expiermental purposes</p>
-    <p class="combined-unlock-detail">This gives the Arena session full file access through explicit absolute paths and lets it write/edit text files, upload binary files, commit staged Git changes, run shell commands, and change Roblox Studio without per-action approval. Uploads can overwrite their destination. Git uses a separately selected local repository; GitHub pushes are never remote actions and still require local review and native confirmation. Your OS user account is not sandboxed; data loss and private-file exposure are possible. The pairing key will rotate when you enable it. This cannot be enabled by an Arena API request.</p>
+    <p class="combined-unlock-detail">This gives the Arena session full file access through explicit absolute paths and lets it write/edit text files, upload binary files, create folders, copy/move/rename files, commit staged Git changes, run shell commands, and change Roblox Studio without per-action approval. Uploads can overwrite their destination. Git uses a separately selected local repository; GitHub pushes are never remote actions and still require local review and native confirmation. Your OS user account is not sandboxed; data loss and private-file exposure are possible. The pairing key will rotate when you enable it. This cannot be enabled by an Arena API request.</p>
     <div class="combined-countdown" id="fullNoAskCountdown" role="status" aria-live="polite">No delay. Slide all the way right to continue.</div>
     <progress class="combined-progress" id="fullNoAskProgress" max="100" value="0" aria-label="Local slide-to-unlock progress"></progress>
     <label class="combined-slider-label" for="fullNoAskSlider">Slide all the way to the right to continue to the final native confirmation.</label>
