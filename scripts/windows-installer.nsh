@@ -1,5 +1,6 @@
 !include LogicLib.nsh
 
+!ifndef BUILD_UNINSTALLER
 Function StageOpenAiRuntime
   ClearErrors
   ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\openai-runtime-install.ps1" -StageOnly -StageDirectory "$PLUGINSDIR\openai-tunnel-runtime"' $0
@@ -7,6 +8,7 @@ Function StageOpenAiRuntime
     StrCpy $0 1
   ${EndIf}
 FunctionEnd
+!endif
 
 !macro customInit
   InitPluginsDir
