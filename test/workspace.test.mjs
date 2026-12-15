@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
@@ -7,6 +8,7 @@ import {
   MAX_UPLOAD_FILE_BYTES,
   copyWorkspaceFile,
   createWorkspaceFolder,
+  downloadWorkspaceFile,
   listWorkspace,
   moveWorkspaceFile,
   prepareWorkspaceEdit,
@@ -15,6 +17,7 @@ import {
   previewWorkspaceUpload,
   previewWorkspaceWrite,
   readForAgent,
+  READ_TOOLS,
   renameWorkspaceFile,
   runWorkspaceCommand,
   resolveWorkspaceRoot,
@@ -49,6 +52,38 @@ test('workspace listing and reading stay within the selected root', async (t) =>
   await assert.rejects(readForAgent(root, '.git/config'), /protected directory/i);
 });
 
+test('download_file returns binary bytes with a checksum, respects file protections, and enforces 50 MiB', async (t) => {
+  assert.equal(READ_TOOLS.has('download_file'), true, 'downloads are classified as read-only tools');
+  const { root } = await makeWorkspace(t);
+  const binary = Buffer.from([0, 255, 1, 128, 65, 66, 0]);
+  await fs.writeFile(path.join(root, 'artifact.bin'), binary);
+
+  const downloaded = await downloadWorkspaceFile(root, 'artifact.bin');
+  assert.equal(downloaded.path, 'artifact.bin');
+  assert.equal(downloaded.bytes, binary.byteLength);
+  assert.equal(downloaded.sha256, crypto.createHash('sha256').update(binary).digest('hex'));
+  assert.deepEqual(Buffer.from(downloaded.contentBase64, 'base64'), binary);
+  assert.equal(Buffer.from(downloaded.contentBase64, 'base64').toString('base64'), downloaded.contentBase64);
+  assert.deepEqual(await fs.readFile(path.join(root, 'artifact.bin')), binary);
+
+  await fs.writeFile(path.join(root, '.env'), 'SECRET=do-not-transfer');
+  await assert.rejects(downloadWorkspaceFile(root, '.env'), /protected/i);
+
+  const exactLimitPath = path.join(root, 'max-size.bin');
+  await fs.writeFile(exactLimitPath, '');
+  await fs.truncate(exactLimitPath, MAX_UPLOAD_FILE_BYTES);
+  let exactLimitDownload = await downloadWorkspaceFile(root, 'max-size.bin');
+  assert.equal(exactLimitDownload.bytes, MAX_UPLOAD_FILE_BYTES);
+  assert.equal(exactLimitDownload.contentBase64.length, Math.ceil(MAX_UPLOAD_FILE_BYTES / 3) * 4);
+  assert.match(exactLimitDownload.contentBase64, /^A+=$/, 'a sparse zero-filled file should retain exact canonical Base64 bytes');
+  exactLimitDownload = null;
+
+  const oversizedPath = path.join(root, 'too-large.bin');
+  await fs.writeFile(oversizedPath, '');
+  await fs.truncate(oversizedPath, MAX_UPLOAD_FILE_BYTES + 1);
+  await assert.rejects(downloadWorkspaceFile(root, 'too-large.bin'), /50 MB per file/i);
+});
+
 test('atomic ARENA.md save leftovers remain protected from file reads and search', async (t) => {
   const { root } = await makeWorkspace(t);
   const temporaryName = '.arena-local-instructions-01234567-89ab-cdef-0123-456789abcdef.tmp';
@@ -74,6 +109,7 @@ test('parent traversal, absolute paths, and symbolic links are rejected', async 
     throw error;
   }
   await assert.rejects(readForAgent(root, 'escape'), /Symbolic links/i);
+  await assert.rejects(downloadWorkspaceFile(root, 'escape'), /Symbolic links/i);
   await assert.rejects(writeWorkspaceFile(root, 'escape', 'overwrite'), /Symbolic links/i);
   await fs.mkdir(path.join(parent, 'outside-dir'));
   await fs.writeFile(path.join(parent, 'outside-dir', 'nested.txt'), 'outside through a directory link');

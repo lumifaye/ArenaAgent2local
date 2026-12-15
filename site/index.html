@@ -112,7 +112,7 @@
             <article class="feature-card">
               <span class="feature-icon icon-review" aria-hidden="true">✎</span>
               <h3>Review edits locally</h3>
-              <p>Ask mode shows file-write/edit diffs, binary upload destinations and checksums, staged Git commit previews, exact shell commands, and mutating or unknown Studio tool calls in the desktop approval queue before they run.</p>
+              <p>Ask mode shows file-write/edit diffs, binary upload destinations and checksums, staged Git commit previews, exact shell commands, and mutating or unknown Studio tool calls in the desktop approval queue before they run. Requested local downloads return to Arena as read-only file results.</p>
               <span class="feature-number">02 / REVIEW</span>
             </article>
             <article class="feature-card">
@@ -132,7 +132,7 @@
           <div class="step-grid">
             <article class="step-card"><span class="step-index">01</span><div><h3>Pick your folder</h3><p>Open Arena Local and select the project folder you want to work in.</p></div></article>
             <article class="step-card"><span class="step-index">02</span><div><h3>Connect to Arena</h3><p>Choose a tunnel provider, start the link, and paste the setup prompt into your Arena.ai conversation.</p></div></article>
-            <article class="step-card"><span class="step-index">03</span><div><h3>Work with control</h3><p>Arena uses its Bash tool to call the authenticated bridge. File reads stay in scope; Git/process inspection, text writes/edits, uploads up to 50 MB, folder creation, file copy/move/rename, staged commits, commands, and optional Roblox Studio MCP tools follow your permission mode.</p></div></article>
+            <article class="step-card"><span class="step-index">03</span><div><h3>Work with control</h3><p>Arena uses its Bash tool to call the authenticated bridge. File reads stay in scope; <code>download_file</code> can return a requested local binary file to Arena up to 50 MiB. Git/process inspection, text writes/edits, uploads up to 50 MB, folder creation, file copy/move/rename, staged commits, commands, and optional Roblox Studio MCP tools follow your permission mode.</p></div></article>
           </div>
         </section>
 

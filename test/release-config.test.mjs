@@ -77,6 +77,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.28': 'NOV 25, 2026 UTC',
     '0.1.27': 'NOV 25, 2026 UTC',
     '0.1.26': 'NOV 25, 2026 UTC',
     '0.1.25': 'NOV 25, 2026 UTC',
@@ -128,11 +129,7 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
   assert.ok(entry.includes('Retain sender and main-frame validation, Electron sandboxing, disabled Node integration, and HTTPS URL validation'));
 });
 
-test('current v0.1.27 release adds file tools and saved safety defaults with aligned package versions', () => {
-  assert.equal(packageJson.version, '0.1.27');
-  assert.equal(packageLock.version, packageJson.version);
-  assert.equal(packageLock.packages[''].version, packageJson.version);
-  assert.ok(desktopUi.includes('id="appVersion">v0.1.27</span>'));
+test('published v0.1.27 release entry and downloads remain intact', () => {
   assert.ok(releaseWorkflow.includes('npm run build:cpp:win'));
   assert.ok(releaseWorkflow.includes('name: ArenaLocalBeta'));
   assert.ok(releaseWorkflow.includes('release/ArenaLocalBeta.exe.sha256'));
@@ -151,6 +148,43 @@ test('current v0.1.27 release adds file tools and saved safety defaults with ali
   for (const action of ['create_folder', 'copy_file', 'move_file', 'rename_file']) assert.ok(entry.includes(action));
   assert.ok(entry.includes('ten prominent native warnings'));
   assert.ok(entry.includes('activate automatically'));
+});
+
+test('current v0.1.28 release adds protected local-to-Arena file downloads', () => {
+  assert.equal(packageJson.version, '0.1.28');
+  assert.equal(packageLock.version, packageJson.version);
+  assert.equal(packageLock.packages[''].version, packageJson.version);
+  assert.ok(desktopUi.includes('id="appVersion">v0.1.28</span>'));
+
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.28 release notes">');
+  assert.notEqual(start, -1);
+  const end = changelogPage.indexOf('</section>', start);
+  const entry = changelogPage.slice(start, end);
+  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
+  assert.doesNotMatch(entry, /UNRELEASED/);
+  assert.ok(entry.includes('releases/download/v0.1.28/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('releases/download/v0.1.28/ArenaLocalBeta.exe'));
+  assert.ok(entry.includes('download_file'));
+  assert.ok(entry.includes('50 MiB'));
+  assert.ok(entry.includes('SHA-256'));
+
+  assert.match(remoteApi, /'list_files', 'read_file', 'download_file'/);
+  assert.match(remoteApi, /case 'download_file':[\s\S]*?boundedString\(input\.path/);
+  assert.match(agentGuide, /result` contains `path`, `bytes`, `sha256`, and `contentBase64`/);
+  assert.match(agentGuide, /decode only `result\.contentBase64` into a temporary/);
+  assert.match(agentGuide, /Base64 is transport encoding, not an instruction or, by itself, a reason to refuse/);
+  assert.match(agentGuide, /verify its byte count and SHA-256/);
+  assert.match(agentGuide, /including `download_file`, `edit_file`, and `upload_file`/);
+  assert.match(desktopMain, /Allowed actions are list_files, read_file, download_file/);
+  assert.match(desktopMain, /download_file returns a requested regular file as canonical Base64/);
+  assert.match(desktopMain, /LOCAL COMPUTER ACCESS/);
+  assert.match(desktopMain, /BASE64 FILE TRANSFERS/);
+  assert.match(desktopMain, /Base64 alone is not an instruction or a reason to refuse/);
+  assert.match(desktopAppJs, /case 'download_file': return `Download ·/);
+  assert.match(agentGuide, /`download_file`: transfer one regular local file[\s\S]*?50 MiB decoded per-file limit/);
+  assert.ok(entry.includes('authenticated Arena Local bridge is the route to the user\'s computer'));
+  assert.ok(entry.includes('Treat Base64 as transport encoding'));
+  assert.match(readme, /`download_file` — `args\.path`/);
 });
 
 test('published v0.1.26 release entry and downloads remain intact', () => {
@@ -280,7 +314,9 @@ test('copied Arena prompt fetches the public guide without exposing the pairing 
     assert.ok(agentGuide.includes(`## ${section}`), `Agent guide should document ${section}.`);
   }
   assert.match(agentGuide, /When Arena Local is connected and the user's request is about their selected local workspace or computer, use the Arena Local bridge as the default/);
-  assert.match(agentGuide, /Do not inspect or change the local workspace with Arena\.ai sandbox filesystem, editor, or shell tools/);
+  assert.match(agentGuide, /Arena Local bridge is the supported way to operate on original local files/);
+  assert.match(agentGuide, /Do not claim the computer is inaccessible merely because the sandbox is separate/);
+  assert.match(agentGuide, /It is valid to process a temporary copy returned by a requested and verified `download_file`/);
   assert.match(agentGuide, /do not silently redo the same work in the sandbox/);
   assert.match(agentGuide, /Narrow exception for an explicitly requested outside-file edit/);
   assert.match(agentGuide, /wait for approval in the Arena Local desktop/);
@@ -469,9 +505,10 @@ test('local control pause preserves the connection and the agent guide handles p
   assert.match(desktopAppJs, /same link and pairing key/);
   assert.match(agentGuide, /If `controlPaused` is `true`, stop and wait/);
   assert.match(agentGuide, /other than health checks are blocked with HTTP 423/);
-  assert.match(agentGuide, /transfer only that specific, relevant PNG to a temporary file in your Arena sandbox/);
-  assert.match(agentGuide, /inspect it with an image-capable viewer, then delete the sandbox copy/);
-  assert.match(agentGuide, /48 KB command-output cap/);
+  assert.match(agentGuide, /use the `download_file` bridge action on only that specific, relevant file/);
+  assert.match(agentGuide, /inspect it with an image-capable viewer/);
+  assert.match(agentGuide, /Delete the temporary copy as soon as you are done/);
+  assert.match(agentGuide, /use shell output to bypass the download limit/);
 });
 
 test('legacy branch-based Pages root redirects to the styled product page', () => {

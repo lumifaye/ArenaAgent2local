@@ -38,7 +38,7 @@ const MAX_ROBLOX_STUDIO_ID_LENGTH = 512;
 const ROBLOX_STUDIO_DISCOVERY_TOOL = 'list_roblox_studios';
 const CONTROL_PAUSED_MESSAGE = 'Remote control is paused on this computer. The link and pairing key are unchanged; only health checks are available until the user resumes control locally.';
 const ACTIONS = new Set([
-  'list_files', 'read_file', 'search_text', 'write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file', 'run_command', 'roblox_tool',
+  'list_files', 'read_file', 'download_file', 'search_text', 'write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file', 'run_command', 'roblox_tool',
   'git_status', 'git_diff', 'git_log', 'git_commit', 'list_processes', 'web_search', 'web_scrape',
 ]);
 const GIT_ACTIONS = new Set(['git_status', 'git_diff', 'git_log', 'git_commit']);
@@ -123,6 +123,7 @@ function validateTaskBody(body, bodyBytes = MAX_BODY_BYTES) {
       args = { path: boundedString(input.path ?? '.', 'path', 1_000) };
       break;
     case 'read_file':
+    case 'download_file':
       allowedKeys = ['path'];
       args = { path: boundedString(input.path, 'path', 1_000) };
       break;
@@ -297,6 +298,7 @@ function summarizeResult(action, result) {
   if (result.denied) return result.message || 'Denied.';
   if (action === 'list_files') return `${result.entries?.length ?? 0} entries${result.truncated ? ' (truncated)' : ''}`;
   if (action === 'read_file') return `Read ${result.bytes ?? 0} bytes from ${result.path}.`;
+  if (action === 'download_file') return `Transferred ${result.bytes ?? 0} bytes from ${result.path} to Arena (SHA-256 ${result.sha256 || 'unavailable'}).`;
   if (action === 'search_text') return `${result.matches?.length ?? 0} matches across ${result.filesScanned ?? 0} files.`;
   if (action === 'write_file') return `Wrote ${result.bytes ?? 0} bytes to ${result.path}.`;
   if (action === 'edit_file') return `Applied exact-text edits to ${result.path}; wrote ${result.bytes ?? 0} bytes.`;
@@ -682,7 +684,7 @@ export function createRemoteApi({
     const remoteWorkspaceRoot = getWorkspaceRoot();
     const fileActionPaths = ['copy_file', 'move_file', 'rename_file'].includes(request.action)
       ? [request.args.sourcePath, request.args.destinationPath]
-      : ['list_files', 'read_file', 'search_text', 'write_file', 'edit_file', 'upload_file', 'create_folder'].includes(request.action)
+      : ['list_files', 'read_file', 'download_file', 'search_text', 'write_file', 'edit_file', 'upload_file', 'create_folder'].includes(request.action)
         ? [request.args.path]
         : [];
     if (getFullComputerAccess() && !remoteWorkspaceRoot && fileActionPaths.some((filePath) => !path.isAbsolute(filePath || ''))) {

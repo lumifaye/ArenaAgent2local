@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
@@ -168,6 +169,36 @@ test('remote bridge requires its bearer key and supports scoped read requests', 
   assert.equal(healthState.permissionMode, 'ask');
   assert.equal(healthState.fullComputerAccess, false);
   assert.equal(healthState.controlPaused, false);
+});
+
+test('download_file transfers exact binary content and SHA-256 to Arena as a read-only action', async (t) => {
+  const fixture = await makeFixture(t, 'read-only');
+  const binary = Buffer.from([0, 255, 1, 128, 65, 66, 0]);
+  const filePath = path.join(fixture.workspaceRoot, 'artifact.bin');
+  await fs.writeFile(filePath, binary);
+
+  const submitted = await postTask(fixture, {
+    requestId: 'download-file-test-01',
+    action: 'download_file',
+    args: { path: 'artifact.bin' },
+  });
+  assert.equal(submitted.status, 202);
+  const accepted = await submitted.json();
+  assert.notEqual(accepted.status, 'awaiting_approval', 'downloads are read-only and must not wait for write approval');
+  const completed = await waitForTask(fixture, accepted.taskId, (task) => task.status === 'completed');
+  assert.deepEqual(completed.result, {
+    path: 'artifact.bin',
+    bytes: binary.byteLength,
+    sha256: crypto.createHash('sha256').update(binary).digest('hex'),
+    contentBase64: binary.toString('base64'),
+  });
+  assert.deepEqual(Buffer.from(completed.result.contentBase64, 'base64'), binary);
+
+  const desktopTask = fixture.api.getTasks().find((task) => task.taskId === accepted.taskId);
+  assert.equal(desktopTask.resultSummary, `Transferred ${binary.byteLength} bytes from artifact.bin to Arena (SHA-256 ${completed.result.sha256}).`);
+  assert.deepEqual(desktopTask.args, { path: 'artifact.bin' });
+  assert.equal(JSON.stringify(desktopTask).includes(completed.result.contentBase64), false, 'binary content must not be copied into the desktop task list');
+  assert.deepEqual(await fs.readFile(filePath), binary, 'download_file must never modify the local file');
 });
 
 test('public web search and page scraping are read-only tools behind the local web integration gate', async (t) => {
@@ -430,6 +461,13 @@ test('full-computer access reads absolute paths and still requires Ask approval 
     args: {},
   });
   assert.equal(implicitList.status, 400);
+  const implicitDownload = await postTask(fixture, {
+    requestId: 'outside-download-implicit-01',
+    action: 'download_file',
+    args: { path: 'outside.txt' },
+  });
+  assert.equal(implicitDownload.status, 400);
+  assert.match((await implicitDownload.json()).error, /explicit absolute paths/i);
   const readResponse = await postTask(fixture, {
     requestId: 'outside-read-on-01',
     action: 'read_file',
@@ -438,6 +476,16 @@ test('full-computer access reads absolute paths and still requires Ask approval 
   const readTask = await waitForTask(fixture, (await readResponse.json()).taskId, (task) => task.status === 'completed');
   assert.equal(readTask.result.path, outsidePath);
   assert.equal(readTask.result.content, 'outside before\n');
+
+  const downloadResponse = await postTask(fixture, {
+    requestId: 'outside-download-on-01',
+    action: 'download_file',
+    args: { path: outsidePath },
+  });
+  assert.equal(downloadResponse.status, 202);
+  const downloadTask = await waitForTask(fixture, (await downloadResponse.json()).taskId, (task) => task.status === 'completed');
+  assert.equal(downloadTask.result.path, outsidePath);
+  assert.deepEqual(Buffer.from(downloadTask.result.contentBase64, 'base64'), Buffer.from('outside before\n'));
 
   const implicitCommand = await postTask(fixture, {
     requestId: 'outside-command-implicit-01',
@@ -955,6 +1003,10 @@ test('invalid actions, traversal, and changed pairing tokens are rejected', asyn
   assert.equal(invalid.status, 400);
   const deletion = await postTask(fixture, { requestId: 'delete-unsupported-01', action: 'delete_file', args: { path: 'README.md' } });
   assert.equal(deletion.status, 400);
+  const extraDownloadArgument = await postTask(fixture, {
+    requestId: 'download-extra-argument-01', action: 'download_file', args: { path: 'README.md', contentBase64: 'not-allowed' },
+  });
+  assert.equal(extraDownloadArgument.status, 400);
   const traversalResponse = await postTask(fixture, { requestId: 'traversal-task-01', action: 'read_file', args: { path: '../outside.txt' } });
   assert.equal(traversalResponse.status, 202);
   const traversalTask = await traversalResponse.json();

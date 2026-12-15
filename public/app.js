@@ -1624,6 +1624,7 @@ function taskTitle(task) {
   switch (task.action) {
     case 'list_files': return `List files · ${args.path || '.'}`;
     case 'read_file': return `Read · ${args.path || 'file'}`;
+    case 'download_file': return `Download · ${args.path || 'file'}`;
     case 'search_text': return `Search · “${String(args.query || '').slice(0, 45)}”`;
     case 'write_file': return `Write · ${args.path || 'file'}`;
     case 'edit_file': return `Edit · ${args.path || 'file'}`;
@@ -1882,7 +1883,7 @@ function renderActivity() {
     const isRobloxTool = task.action === 'roblox_tool';
     const change = ['write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file', 'run_command', 'git_commit'].includes(task.action) || (isRobloxTool && task.robloxPermission !== 'read-only');
     const activityIconClass = `activity-action-icon${change ? ' change' : ''}${isRobloxTool ? ' roblox' : ''}`;
-    row.append(makeElement('span', activityIconClass, task.action === 'run_command' ? '$' : isRobloxTool ? 'R' : task.action === 'git_commit' ? 'G' : task.action === 'list_processes' ? 'P' : task.action === 'create_folder' ? '▣' : task.action === 'copy_file' ? '⧉' : task.action === 'move_file' || task.action === 'rename_file' ? '↗' : change ? '✎' : '⌕'));
+    row.append(makeElement('span', activityIconClass, task.action === 'run_command' ? '$' : isRobloxTool ? 'R' : task.action === 'git_commit' ? 'G' : task.action === 'list_processes' ? 'P' : task.action === 'download_file' ? '⇩' : task.action === 'create_folder' ? '▣' : task.action === 'copy_file' ? '⧉' : task.action === 'move_file' || task.action === 'rename_file' ? '↗' : change ? '✎' : '⌕'));
     const main = makeElement('div', 'activity-main');
     main.append(makeElement('strong', '', taskTitle(task)));
     const activitySummary = task.autoApproved

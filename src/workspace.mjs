@@ -207,6 +207,43 @@ export async function readForAgent(root, relativePath, options = {}) {
   return { path: pathForAgent(root, target), bytes: stat.size, content };
 }
 
+export async function downloadWorkspaceFile(root, relativePath, options = {}) {
+  const target = await resolveAgentPath(root, relativePath, options);
+  const before = await fs.lstat(target);
+  if (!before.isFile()) throw new Error('That path is not a regular file.');
+  if (before.size > MAX_UPLOAD_FILE_BYTES) {
+    throw new Error(`Downloads are limited to ${Math.round(MAX_UPLOAD_FILE_BYTES / (1024 * 1024))} MB per file.`);
+  }
+
+  const chunks = [];
+  const hash = crypto.createHash('sha256');
+  let bytes = 0;
+  for await (const chunk of createReadStream(target, { highWaterMark: 256 * 1024 })) {
+    bytes += chunk.byteLength;
+    if (bytes > MAX_UPLOAD_FILE_BYTES) {
+      throw new Error(`Downloads are limited to ${Math.round(MAX_UPLOAD_FILE_BYTES / (1024 * 1024))} MB per file.`);
+    }
+    chunks.push(chunk);
+    hash.update(chunk);
+  }
+
+  const after = await fs.lstat(target);
+  const resolvedAfter = await fs.realpath(target);
+  if (!after.isFile() || before.dev !== after.dev || before.ino !== after.ino
+    || before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs
+    || bytes !== before.size || !sameFilePath(target, resolvedAfter)) {
+    throw new Error('The source file changed while it was being transferred. Try again.');
+  }
+  const content = Buffer.concat(chunks, bytes);
+  chunks.length = 0;
+  return {
+    path: pathForAgent(root, target),
+    bytes,
+    sha256: hash.digest('hex'),
+    contentBase64: content.toString('base64'),
+  };
+}
+
 export async function searchWorkspace(root, query, relativePath = '.', options = {}) {
   if (typeof query !== 'string' || !query.trim()) throw new Error('A non-empty search query is required.');
   if (query.length > 300) throw new Error('Search queries must be 300 characters or fewer.');
@@ -760,6 +797,8 @@ export async function executeReadTool(root, name, args, options = {}) {
       return listWorkspace(root, args.path || '.', scopeOptions);
     case 'read_file':
       return readForAgent(root, args.path, scopeOptions);
+    case 'download_file':
+      return downloadWorkspaceFile(root, args.path, scopeOptions);
     case 'search_text':
       return searchWorkspace(root, args.query, args.path || '.', scopeOptions);
     default:
@@ -800,5 +839,5 @@ export function actionFingerprint(name, args) {
   return crypto.createHash('sha256').update(JSON.stringify({ name, args })).digest('hex');
 }
 
-export const READ_TOOLS = new Set(['list_files', 'read_file', 'search_text']);
+export const READ_TOOLS = new Set(['list_files', 'read_file', 'download_file', 'search_text']);
 export const CHANGE_TOOLS = new Set(['write_file', 'edit_file', 'upload_file', 'create_folder', 'copy_file', 'move_file', 'rename_file', 'run_command']);
