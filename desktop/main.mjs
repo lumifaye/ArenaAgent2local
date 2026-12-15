@@ -718,7 +718,7 @@ function getOpenAiRuntimeDirectory() {
 
 function runtimeFailureMessage(error, spawnError = null) {
   if (spawnError?.code === 'ENOENT') {
-    return 'The pinned OpenAI tunnel-client runtime is missing. Rebuild or reinstall Arena Local with its verified runtime bundle.';
+    return 'The pinned OpenAI tunnel-client runtime is missing. Reinstall Arena Local with internet access to download and verify it, or run npm run prepare:openai-runtime when building from source.';
   }
   let message = error instanceof Error ? error.message : String(error || 'OpenAI Secure MCP Tunnel failed.');
   for (const secret of [openAiRuntimeApiKey, arenaMcpServer?.authToken]) {

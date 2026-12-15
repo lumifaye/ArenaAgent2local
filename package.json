@@ -14,7 +14,7 @@
     "prepare:openai-runtime": "node scripts/prepare-openai-tunnel-runtime.mjs",
     "build:cpp:win": "powershell -NoProfile -ExecutionPolicy Bypass -File native/windows/build.ps1",
     "dist": "npm run prepare:openai-runtime && electron-builder",
-    "dist:win": "npm run build:cpp:win && npm run prepare:openai-runtime && electron-builder --win nsis --x64 --publish never"
+    "dist:win": "npm run build:cpp:win && electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
@@ -58,15 +58,6 @@
       "package.json"
     ],
     "asar": true,
-    "extraResources": [
-      {
-        "from": "build/openai-tunnel-runtime",
-        "to": "openai-tunnel-runtime",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ],
     "asarUnpack": [
       "node_modules/@ngrok/ngrok/**/*"
     ],
@@ -82,13 +73,32 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "include": "scripts/windows-installer.nsh"
     },
     "mac": {
-      "target": "dmg"
+      "target": "dmg",
+      "extraResources": [
+        {
+          "from": "build/openai-tunnel-runtime",
+          "to": "openai-tunnel-runtime",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
     },
     "linux": {
-      "target": "AppImage"
+      "target": "AppImage",
+      "extraResources": [
+        {
+          "from": "build/openai-tunnel-runtime",
+          "to": "openai-tunnel-runtime",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
     }
   }
 }

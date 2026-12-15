@@ -32,7 +32,7 @@ The **OpenAI Secure MCP Tunnel** card is a separate option for ChatGPT’s websi
 3. Start **OpenAI Secure MCP Tunnel** in Arena Local. The app launches the pinned OpenAI tunnel-client `v0.0.21` runtime and waits for its local readiness check. The runtime key is kept in memory and, when Electron OS secure storage is available, encrypted with `safeStorage`; it is never included in a connector URL, Arena prompt, task response, or log.
 4. Use the connector in ChatGPT. In Ask mode, a change waits in Arena Local’s approval queue; use the task ID and `get_task_status` to check pending actions rather than retrying them. Read only, pause, full-computer No-Ask confirmation, file protections, and optional Git/web/Roblox integration gates continue to be enforced locally. Stop or pause the connection from Arena Local when you are done.
 
-The MCP server itself binds only to loopback, requires a random per-launch local authentication header, and accepts requests only while remote control is not paused. The OpenAI tunnel-client receives a restricted environment containing only its configured tunnel ID/runtime key, the MCP endpoint, and the per-launch local auth header plus required platform paths. To use MCP while developing from source, run `npm run prepare:openai-runtime` before starting the desktop app. `npm run dist` and `npm run dist:win` prepare the pinned runtime, verify the release archive checksum and archive contents, and package it outside Electron’s ASAR bundle.
+The MCP server itself binds only to loopback, requires a random per-launch local authentication header, and accepts requests only while remote control is not paused. The OpenAI tunnel-client receives a restricted environment containing only its configured tunnel ID/runtime key, the MCP endpoint, and the per-launch local auth header plus required platform paths. To use MCP while developing from source, run `npm run prepare:openai-runtime` before starting the desktop app. `npm run dist` prepares the pinned runtime for macOS/Linux distribution builds and packages it outside Electron’s ASAR bundle. The Windows NSIS installer downloads tunnel-client `v0.0.21` during setup and verifies its pinned SHA-256, archive contents, executable hash, license, and SPDX notices. Windows setup requires internet access to GitHub and its release-asset hosts; if download or verification fails, Setup stops before installing or replacing application files.
 
 In Arena Local:
 
@@ -65,13 +65,13 @@ The app binds its task server to `127.0.0.1` on an ephemeral port. The selected 
 
 **EXTREMELY DANGEROUS full-computer access:** remote file actions have no selected workspace and require explicit absolute paths; `run_command` also requires an explicit absolute `cwd`. They can reach files anywhere your signed-in OS account can access, including hidden folders and credentials. Reads do not get per-file approval, and requested content is returned to Arena.ai. Ask mode still requires local approval for text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, and mutating Studio tools; Read only blocks them. Choose a separate local folder for desktop preview and Git; this local selection never becomes the remote file scope. Full-computer access does not widen Studio access. You can enable session-only Full-computer access through the local warnings below, or save it as a default through the one-time ten-warning Settings flow. Saved defaults reactivate at startup and before new connections without another warning; disabling the defaults in Settings returns to the safe defaults. This mode does not grant admin/root access or provide OS sandboxing.
 
-To build a platform installer for the current OS:
+To build a macOS or Linux installer, prepare the pinned runtime and package for the current OS:
 
 ```bash
 npm run dist
 ```
 
-For a Windows x64 installer, use `npm run dist:win` instead; it first builds the native C++ beta. Build output is written to the ignored `release/` folder.
+For a Windows x64 installer, use `npm run dist:win` instead; it builds the native C++ beta and does not fetch the tunnel runtime at build time. The installer downloads and verifies that runtime during setup. Build output is written to the ignored `release/` folder.
 
 ## Website and Windows releases
 

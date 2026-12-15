@@ -36,7 +36,8 @@ test('C++ beta Settings handoff is wired through a trusted Windows x64 Electron 
 test('Windows package and release workflow include the compiled native beta', () => {
   assert.equal(packageJson.build.win.extraFiles[0].from, 'native/windows/ArenaLocalBeta.exe');
   assert.equal(packageJson.build.win.extraFiles[0].to, 'ArenaLocalBeta.exe');
-  assert.match(workflow, /npm run build:cpp:win/);
+  assert.match(packageJson.scripts['dist:win'], /npm run build:cpp:win/);
+  assert.match(workflow, /npm run dist:win/);
   assert.match(workflow, /release\/win-unpacked\/ArenaLocalBeta\.exe/);
   assert.match(workflow, /Start-Process -FilePath \$beta/);
   assert.match(workflow, /name: ArenaLocalBeta/);

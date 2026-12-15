@@ -10,6 +10,8 @@ const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const packageLock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'));
 const releaseWorkflow = await readFile(new URL('../.github/workflows/windows-release.yml', import.meta.url), 'utf8');
+const windowsInstallerInclude = await readFile(new URL('../scripts/windows-installer.nsh', import.meta.url), 'utf8');
+const windowsRuntimeInstaller = await readFile(new URL('../scripts/install-openai-tunnel-runtime.ps1', import.meta.url), 'utf8');
 const pagesWorkflow = await readFile(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
 const siteHtml = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
 const downloadPage = await readFile(new URL('../site/download.html', import.meta.url), 'utf8');
@@ -53,21 +55,39 @@ test('dependency lockfile patches vulnerable versions without breaking legacy mi
   assert.deepEqual(glob.sync('package.json', { cwd: repositoryRoot }), ['package.json']);
 });
 
-test('pinned OpenAI tunnel-client runtime is prepared and packaged outside ASAR', () => {
+test('Windows installer downloads and verifies the pinned OpenAI tunnel runtime before application installation', () => {
   assert.equal(packageJson.scripts['prepare:openai-runtime'], 'node scripts/prepare-openai-tunnel-runtime.mjs');
   assert.match(packageJson.scripts.dist, /prepare:openai-runtime && electron-builder/);
-  assert.match(packageJson.scripts['dist:win'], /prepare:openai-runtime/);
-  assert.deepEqual(packageJson.build.extraResources, [{
-    from: 'build/openai-tunnel-runtime',
-    to: 'openai-tunnel-runtime',
-    filter: ['**/*'],
-  }]);
-  assert.ok(releaseWorkflow.includes('Prepare and verify the pinned OpenAI tunnel-client runtime'));
-  assert.ok(releaseWorkflow.includes('resources/openai-tunnel-runtime'));
-  assert.ok(releaseWorkflow.includes('manifest.executableSha256'));
-  assert.ok(releaseWorkflow.includes('tunnel-client-runtime-v0.0.21-windows-amd64.spdx.json'));
-  assert.ok(releaseWorkflow.includes("flavor=runtime"));
-  assert.ok(releaseWorkflow.includes('run --help'));
+  assert.doesNotMatch(packageJson.scripts['dist:win'], /prepare:openai-runtime/);
+  assert.equal(packageJson.build.extraResources, undefined);
+  assert.equal(packageJson.build.win.extraResources, undefined);
+  assert.deepEqual(packageJson.build.mac.extraResources, packageJson.build.linux.extraResources);
+  assert.equal(packageJson.build.mac.extraResources[0].from, 'build/openai-tunnel-runtime');
+  assert.equal(packageJson.build.nsis.include, 'scripts/windows-installer.nsh');
+  assert.ok(windowsInstallerInclude.includes('!macro customInit'));
+  assert.ok(windowsInstallerInclude.includes('!macro customPageAfterChangeDir'));
+  assert.ok(windowsInstallerInclude.includes('MUI_HEADER_TEXT "OpenAI Secure MCP Tunnel runtime"'));
+  assert.ok(windowsInstallerInclude.includes('-StageOnly'));
+  assert.ok(windowsInstallerInclude.includes('-StageDirectory "$PLUGINSDIR\\openai-tunnel-runtime"'));
+  assert.ok(windowsInstallerInclude.includes('No application files have been installed or replaced.'));
+  assert.ok(windowsInstallerInclude.includes('Abort'));
+  assert.ok(windowsInstallerInclude.indexOf('!macro customInit') < windowsInstallerInclude.indexOf('!macro customPageAfterChangeDir'));
+  assert.ok(windowsInstallerInclude.indexOf('!macro customPageAfterChangeDir') < windowsInstallerInclude.indexOf('!macro customInstall'));
+  assert.ok(windowsInstallerInclude.includes('!macro customInstall'));
+  assert.ok(windowsInstallerInclude.includes('-InstallStaged'));
+  assert.ok(windowsInstallerInclude.includes('-RuntimeDirectory "$INSTDIR\\resources\\openai-tunnel-runtime"'));
+  assert.match(windowsRuntimeInstaller, /\$RuntimeVersion = 'v0\.0\.21'/);
+  assert.match(windowsRuntimeInstaller, /\$RuntimeSha256 = 'd991623bd171049e2100b402d72af7ebc8edf558051ae8fc924173373d1611a8'/);
+  assert.match(windowsRuntimeInstaller, /function Expand-VerifiedArchive/);
+  assert.match(windowsRuntimeInstaller, /function Test-ExistingBundle/);
+  assert.match(windowsRuntimeInstaller, /Install-StagedRuntime/);
+  assert.doesNotMatch(releaseWorkflow, /prepare:openai-runtime/);
+  assert.ok(releaseWorkflow.includes('Validate pinned Windows runtime installer configuration'));
+  assert.ok(releaseWorkflow.includes('Verify Windows runtime is downloaded during setup, not bundled'));
+  assert.ok(releaseWorkflow.includes('npm run dist:win'));
+  assert.ok(releaseWorkflow.includes('runtime must be downloaded during setup, not bundled'));
+  assert.ok(readme.includes('Windows setup requires internet access to GitHub and its release-asset hosts'));
+  assert.ok(changelogPage.includes('stops before replacing application files'));
   assert.ok(desktopMain.includes('inspectOpenAiTunnelRuntimeBundle'));
 });
 
@@ -149,7 +169,8 @@ test('v0.1.17 changelog entry retains the published HTTPS host-navigation update
 });
 
 test('published v0.1.27 release entry and downloads remain intact', () => {
-  assert.ok(releaseWorkflow.includes('npm run build:cpp:win'));
+  assert.ok(packageJson.scripts['dist:win'].includes('npm run build:cpp:win'));
+  assert.ok(releaseWorkflow.includes('npm run dist:win'));
   assert.ok(releaseWorkflow.includes('name: ArenaLocalBeta'));
   assert.ok(releaseWorkflow.includes('release/ArenaLocalBeta.exe.sha256'));
   assert.equal(packageJson.build.win.extraFiles[0].from, 'native/windows/ArenaLocalBeta.exe');

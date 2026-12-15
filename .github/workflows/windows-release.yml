@@ -63,14 +63,16 @@ jobs:
         with:
           arch: x64
 
-      - name: Build native C++ beta
-        run: npm run build:cpp:win
-
-      - name: Prepare and verify the pinned OpenAI tunnel-client runtime
-        run: npm run prepare:openai-runtime
+      - name: Validate pinned Windows runtime installer configuration
+        shell: pwsh
+        run: |
+          & .\scripts\install-openai-tunnel-runtime.ps1 -ValidateOnly
+          if ($LASTEXITCODE -ne 0) {
+            throw "The pinned Windows OpenAI runtime installer configuration failed validation."
+          }
 
       - name: Build Windows x64 installer
-        run: npm run dist -- --win nsis --x64 --publish never
+        run: npm run dist:win
 
       - name: Verify installer exists
         shell: pwsh
@@ -82,46 +84,20 @@ jobs:
           }
           Write-Host "Built $installer"
 
-      - name: Verify pinned OpenAI runtime was packaged with a matching executable hash
+      - name: Verify Windows runtime is downloaded during setup, not bundled
         shell: pwsh
         run: |
           $runtimeDirectory = 'release/win-unpacked/resources/openai-tunnel-runtime'
-          $manifestPath = Join-Path $runtimeDirectory 'runtime-bundle.json'
-          $executablePath = Join-Path $runtimeDirectory 'tunnel-client-runtime.exe'
-          if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf) -or -not (Test-Path -LiteralPath $executablePath -PathType Leaf)) {
-            throw "The pinned OpenAI runtime bundle is missing from packaged resources at '$runtimeDirectory'."
+          if (Test-Path -LiteralPath $runtimeDirectory) {
+            throw "The Windows runtime must be downloaded during setup, not bundled at '$runtimeDirectory'."
           }
-          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-          if ($manifest.provider -ne 'openai' -or $manifest.repository -ne 'openai/tunnel-client' -or $manifest.version -ne 'v0.0.21' -or $manifest.flavor -ne 'runtime' -or $manifest.target -ne 'win32-x64') {
-            throw "Unexpected OpenAI runtime bundle identity: $($manifest | ConvertTo-Json -Compress)"
+          if (-not (Test-Path -LiteralPath 'scripts/install-openai-tunnel-runtime.ps1' -PathType Leaf)) {
+            throw 'The pinned OpenAI runtime installer helper is missing.'
           }
-          $requiredFiles = @(
-            'LICENSE',
-            'NOTICE',
-            'tunnel-client-runtime-v0.0.21-windows-amd64-licenses.txt',
-            'tunnel-client-runtime-v0.0.21-windows-amd64.spdx.json'
-          )
-          foreach ($fileName in $requiredFiles) {
-            $requiredPath = Join-Path $runtimeDirectory $fileName
-            if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
-              throw "Required OpenAI runtime license or SPDX file is missing: '$requiredPath'."
-            }
+          if (-not (Test-Path -LiteralPath 'scripts/windows-installer.nsh' -PathType Leaf)) {
+            throw 'The NSIS setup hooks for the pinned OpenAI runtime are missing.'
           }
-          $actualExecutableHash = (Get-FileHash -LiteralPath $executablePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actualExecutableHash -ne $manifest.executableSha256) {
-            throw "Packaged OpenAI tunnel-client executable hash does not match runtime-bundle.json."
-          }
-          $versionOutput = [string](& $executablePath --version)
-          $versionExitCode = $LASTEXITCODE
-          if ($versionExitCode -ne 0 -or $versionOutput -notmatch 'flavor=runtime') {
-            throw "Packaged OpenAI runtime version smoke test failed: $versionOutput"
-          }
-          $helpOutput = & $executablePath run --help 2>&1
-          $helpExitCode = $LASTEXITCODE
-          if ($helpExitCode -ne 0) {
-            throw "Packaged OpenAI runtime run --help smoke test failed: $helpOutput"
-          }
-          Write-Host "Packaged verified OpenAI tunnel-client $($manifest.version) for $($manifest.target)."
+          Write-Host 'The Windows application package omits the runtime; the NSIS installer downloads and verifies it before installing the app.'
 
       - name: Verify packaged C++ beta is beside Arena Local and can launch
         shell: pwsh
