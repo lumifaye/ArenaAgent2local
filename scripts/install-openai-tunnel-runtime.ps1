@@ -59,7 +59,9 @@ function Download-PinnedArchive([string]$DestinationPath) {
       $response = $client.GetAsync($currentUri).GetAwaiter().GetResult()
       $location = $response.Headers.Location
       if ([int]$response.StatusCode -ge 300 -and [int]$response.StatusCode -lt 400 -and $null -ne $location) {
-        if ($redirectCount -eq 5) throw 'The OpenAI runtime download used too many redirects.'
+        if ($redirectCount -eq 5) {
+          throw 'The OpenAI runtime download used too many redirects.'
+        }
         $nextUri = if ($location.IsAbsoluteUri) { $location } else { [Uri]::new($currentUri, $location) }
         if (-not (Test-AllowedDownloadUri $nextUri)) {
           throw 'The OpenAI runtime download redirected to an unapproved host.'
@@ -96,7 +98,9 @@ function Download-PinnedArchive([string]$DestinationPath) {
       $target.Write($buffer, 0, $read)
     }
     $target.Flush()
-    if ($totalBytes -eq 0) throw 'The OpenAI runtime download was empty.'
+    if ($totalBytes -eq 0) {
+      throw 'The OpenAI runtime download was empty.'
+    }
     if ($null -ne $declaredLength -and $totalBytes -ne $declaredLength) {
       throw 'The OpenAI runtime download ended before the full archive arrived.'
     }
@@ -129,17 +133,21 @@ function Expand-VerifiedArchive([string]$ArchivePath, [string]$StagingDirectory)
 
     foreach ($entry in $entries) {
       $name = $entry.FullName
-      if ([string]::IsNullOrWhiteSpace($name) -or $name.IndexOf([char]0x2f) -ge 0
-        -or $name.IndexOf([char]0x5c) -ge 0 -or -not $expectedNames.Contains($name)) {
+      if ([string]::IsNullOrWhiteSpace($name) -or $name.IndexOf([char]0x2f) -ge 0 -or
+        $name.IndexOf([char]0x5c) -ge 0 -or -not $expectedNames.Contains($name)) {
         throw 'The OpenAI runtime archive contains an unexpected or unsafe path.'
       }
-      if (-not $seenNames.Add($name)) throw 'The OpenAI runtime archive contains duplicate files.'
+      if (-not $seenNames.Add($name)) {
+        throw 'The OpenAI runtime archive contains duplicate files.'
+      }
       $attributes = [int]$entry.ExternalAttributes
       $unixType = ($attributes -shr 16) -band 0xF000
       if ($unixType -eq 0xA000 -or ($attributes -band 0x400) -ne 0) {
         throw "The OpenAI runtime archive contains a symbolic link or reparse point: $name"
       }
-      if ($entry.Length -lt 0) throw 'The OpenAI runtime archive contains an invalid file size.'
+      if ($entry.Length -lt 0) {
+        throw 'The OpenAI runtime archive contains an invalid file size.'
+      }
       $totalExpandedBytes += $entry.Length
       if ($totalExpandedBytes -gt $MaximumExpandedBytes) {
         throw 'The OpenAI runtime archive expands beyond the 128 MB extraction limit.'
@@ -158,7 +166,9 @@ function Expand-VerifiedArchive([string]$ArchivePath, [string]$StagingDirectory)
           }
           $output.Write($buffer, 0, $read)
         }
-        if ($fileBytes -ne $entry.Length) throw "The OpenAI runtime archive entry was truncated: $name"
+        if ($fileBytes -ne $entry.Length) {
+          throw "The OpenAI runtime archive entry was truncated: $name"
+        }
         $output.Flush()
       } finally {
         $output.Dispose()
@@ -194,10 +204,10 @@ function Test-ExistingBundle([string]$Directory) {
   $manifestFields = @($manifest.PSObject.Properties | ForEach-Object { $_.Name })
   $requiredManifestFields = @('provider', 'repository', 'version', 'flavor', 'target', 'asset', 'sha256', 'executableSha256')
   if ($requiredManifestFields | Where-Object { $_ -notin $manifestFields }) { return $false }
-  if ($manifest.provider -ne 'openai' -or $manifest.repository -ne 'openai/tunnel-client'
-    -or $manifest.version -ne $RuntimeVersion -or $manifest.flavor -ne 'runtime'
-    -or $manifest.target -ne $RuntimeTarget -or $manifest.asset -ne $RuntimeAsset
-    -or $manifest.sha256 -ne $RuntimeSha256 -or $manifest.executableSha256 -notmatch '^[a-f0-9]{64}$') {
+  if ($manifest.provider -ne 'openai' -or $manifest.repository -ne 'openai/tunnel-client' -or
+    $manifest.version -ne $RuntimeVersion -or $manifest.flavor -ne 'runtime' -or
+    $manifest.target -ne $RuntimeTarget -or $manifest.asset -ne $RuntimeAsset -or
+    $manifest.sha256 -ne $RuntimeSha256 -or $manifest.executableSha256 -notmatch '^[a-f0-9]{64}$') {
     return $false
   }
   $actualExecutableHash = Get-FileSha256 (Join-Path $Directory $RuntimeExecutable)
@@ -208,8 +218,8 @@ function Stage-PinnedRuntime([string]$DestinationDirectory) {
   $scriptDirectory = [System.IO.Path]::GetFullPath($PSScriptRoot)
   $destination = [System.IO.Path]::GetFullPath($DestinationDirectory)
   $destinationParent = [System.IO.Path]::GetFullPath([System.IO.Path]::GetDirectoryName($destination))
-  if ([System.IO.Path]::GetFileName($destination) -cne 'openai-tunnel-runtime'
-    -or -not $destinationParent.Equals($scriptDirectory, [StringComparison]::OrdinalIgnoreCase)) {
+  if ([System.IO.Path]::GetFileName($destination) -cne 'openai-tunnel-runtime' -or
+    -not $destinationParent.Equals($scriptDirectory, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'The runtime staging directory must be inside the installer temporary directory.'
   }
   if (Test-Path -LiteralPath $destination) {
@@ -266,8 +276,8 @@ function Install-StagedRuntime([string]$SourceDirectory, [string]$DestinationDir
   $scriptDirectory = [System.IO.Path]::GetFullPath($PSScriptRoot)
   $source = [System.IO.Path]::GetFullPath($SourceDirectory)
   $sourceParent = [System.IO.Path]::GetFullPath([System.IO.Path]::GetDirectoryName($source))
-  if ([System.IO.Path]::GetFileName($source) -cne 'openai-tunnel-runtime'
-    -or -not $sourceParent.Equals($scriptDirectory, [StringComparison]::OrdinalIgnoreCase)) {
+  if ([System.IO.Path]::GetFileName($source) -cne 'openai-tunnel-runtime' -or
+    -not $sourceParent.Equals($scriptDirectory, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'The verified runtime staging directory is not inside the installer temporary directory.'
   }
   if (-not (Test-ExistingBundle $source)) {
@@ -276,8 +286,8 @@ function Install-StagedRuntime([string]$SourceDirectory, [string]$DestinationDir
 
   $destination = [System.IO.Path]::GetFullPath($DestinationDirectory)
   $resourceDirectory = [System.IO.Path]::GetFullPath([System.IO.Path]::GetDirectoryName($destination))
-  if ([System.IO.Path]::GetFileName($destination) -cne 'openai-tunnel-runtime'
-    -or [System.IO.Path]::GetFileName($resourceDirectory) -cne 'resources') {
+  if ([System.IO.Path]::GetFileName($destination) -cne 'openai-tunnel-runtime' -or
+    [System.IO.Path]::GetFileName($resourceDirectory) -cne 'resources') {
     throw 'The runtime destination must be the application resources/openai-tunnel-runtime directory.'
   }
   if (-not (Test-Path -LiteralPath $resourceDirectory)) {
@@ -344,8 +354,8 @@ function Install-StagedRuntime([string]$SourceDirectory, [string]$DestinationDir
 }
 
 try {
-  if ($RuntimeVersion -ne 'v0.0.21' -or $RuntimeTarget -ne 'win32-x64'
-    -or $RuntimeSha256 -notmatch '^[a-f0-9]{64}$' -or $MaximumArchiveBytes -ne 16 * 1024 * 1024) {
+  if ($RuntimeVersion -ne 'v0.0.21' -or $RuntimeTarget -ne 'win32-x64' -or
+    $RuntimeSha256 -notmatch '^[a-f0-9]{64}$' -or $MaximumArchiveBytes -ne 16 * 1024 * 1024) {
     throw 'The pinned OpenAI runtime installer configuration is invalid.'
   }
 
@@ -353,14 +363,18 @@ try {
   if ($StageOnly) { $modeCount += 1 }
   if ($InstallStaged) { $modeCount += 1 }
   if ($ValidateOnly) { $modeCount += 1 }
-  if ($modeCount -gt 1) throw 'Choose only one OpenAI runtime installer mode.'
+  if ($modeCount -gt 1) {
+    throw 'Choose only one OpenAI runtime installer mode.'
+  }
 
   if ($ValidateOnly) {
     Write-Output "Validated the pinned OpenAI tunnel-client $RuntimeVersion installer configuration for $RuntimeTarget."
     exit 0
   }
   if ($StageOnly) {
-    if ([string]::IsNullOrWhiteSpace($StageDirectory)) throw 'An installer staging directory is required.'
+    if ([string]::IsNullOrWhiteSpace($StageDirectory)) {
+      throw 'An installer staging directory is required.'
+    }
     Stage-PinnedRuntime $StageDirectory
     exit 0
   }

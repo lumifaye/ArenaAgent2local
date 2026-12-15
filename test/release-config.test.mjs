@@ -81,6 +81,8 @@ test('Windows installer downloads and verifies the pinned OpenAI tunnel runtime 
   assert.match(windowsRuntimeInstaller, /function Expand-VerifiedArchive/);
   assert.match(windowsRuntimeInstaller, /function Test-ExistingBundle/);
   assert.match(windowsRuntimeInstaller, /Install-StagedRuntime/);
+  assert.doesNotMatch(windowsRuntimeInstaller, /^\s*if\s*\([^\r\n]*\)\s+throw\b/m);
+  assert.doesNotMatch(windowsRuntimeInstaller, /^\s+-or\b/m);
   assert.doesNotMatch(releaseWorkflow, /prepare:openai-runtime/);
   assert.ok(releaseWorkflow.includes('Validate pinned Windows runtime installer configuration'));
   assert.ok(releaseWorkflow.includes('WindowsPowerShell/v1.0/powershell.exe'));
