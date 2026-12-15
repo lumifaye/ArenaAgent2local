@@ -67,9 +67,17 @@ jobs:
         shell: pwsh
         run: |
           $windowsPowerShell = Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe'
-          & $windowsPowerShell -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-openai-tunnel-runtime.ps1 -ValidateOnly
+          $validationOutput = & $windowsPowerShell -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-openai-tunnel-runtime.ps1 -ValidateOnly 2>&1
           $validationExitCode = $LASTEXITCODE
+          $validationOutput | ForEach-Object { Write-Host ([string]$_) }
           if ($validationExitCode -ne 0) {
+            foreach ($entry in $validationOutput) {
+              $message = [string]$entry
+              if (-not [string]::IsNullOrWhiteSpace($message)) {
+                $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A').Replace(':', '%3A').Replace(',', '%2C')
+                Write-Output "::error title=Windows runtime validator::$escaped"
+              }
+            }
             throw "The pinned Windows OpenAI runtime installer configuration failed validation (exit code $validationExitCode)."
           }
 
