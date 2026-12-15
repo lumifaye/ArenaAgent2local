@@ -83,6 +83,8 @@ test('Windows installer downloads and verifies the pinned OpenAI tunnel runtime 
   assert.match(windowsRuntimeInstaller, /Install-StagedRuntime/);
   assert.doesNotMatch(releaseWorkflow, /prepare:openai-runtime/);
   assert.ok(releaseWorkflow.includes('Validate pinned Windows runtime installer configuration'));
+  assert.ok(releaseWorkflow.includes('WindowsPowerShell/v1.0/powershell.exe'));
+  assert.ok(releaseWorkflow.includes('$validationExitCode = $LASTEXITCODE'));
   assert.ok(releaseWorkflow.includes('Verify Windows runtime is downloaded during setup, not bundled'));
   assert.ok(releaseWorkflow.includes('npm run dist:win'));
   assert.ok(releaseWorkflow.includes('runtime must be downloaded during setup, not bundled'));

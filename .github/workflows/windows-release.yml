@@ -66,9 +66,11 @@ jobs:
       - name: Validate pinned Windows runtime installer configuration
         shell: pwsh
         run: |
-          & .\scripts\install-openai-tunnel-runtime.ps1 -ValidateOnly
-          if ($LASTEXITCODE -ne 0) {
-            throw "The pinned Windows OpenAI runtime installer configuration failed validation."
+          $windowsPowerShell = Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          & $windowsPowerShell -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-openai-tunnel-runtime.ps1 -ValidateOnly
+          $validationExitCode = $LASTEXITCODE
+          if ($validationExitCode -ne 0) {
+            throw "The pinned Windows OpenAI runtime installer configuration failed validation (exit code $validationExitCode)."
           }
 
       - name: Build Windows x64 installer
