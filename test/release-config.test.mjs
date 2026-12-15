@@ -64,7 +64,7 @@ test('Windows installer downloads and verifies the pinned OpenAI tunnel runtime 
   assert.deepEqual(packageJson.build.mac.extraResources, packageJson.build.linux.extraResources);
   assert.equal(packageJson.build.mac.extraResources[0].from, 'build/openai-tunnel-runtime');
   assert.equal(packageJson.build.nsis.include, 'scripts/windows-installer.nsh');
-  assert.ok(windowsInstallerInclude.includes('!ifndef BUILD_UNINSTALLER\nFunction StageOpenAiRuntime'));
+  assert.match(windowsInstallerInclude, /!ifndef BUILD_UNINSTALLER\r?\nFunction StageOpenAiRuntime/);
   assert.ok(windowsInstallerInclude.includes('!macro customInit'));
   assert.ok(windowsInstallerInclude.includes('!macro customPageAfterChangeDir'));
   assert.ok(windowsInstallerInclude.includes('MUI_HEADER_TEXT "OpenAI Secure MCP Tunnel runtime"'));
