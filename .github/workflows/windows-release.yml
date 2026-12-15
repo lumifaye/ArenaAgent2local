@@ -82,7 +82,21 @@ jobs:
           }
 
       - name: Build Windows x64 installer
-        run: npm run dist:win
+        shell: pwsh
+        run: |
+          $buildOutput = & npm run dist:win 2>&1
+          $buildExitCode = $LASTEXITCODE
+          $buildOutput | ForEach-Object { Write-Host $_ }
+          if ($buildExitCode -ne 0) {
+            foreach ($entry in @($buildOutput | Select-Object -Last 40)) {
+              $message = [string]$entry
+              if (-not [string]::IsNullOrWhiteSpace($message)) {
+                $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A').Replace(':', '%3A').Replace(',', '%2C')
+                Write-Output "::error title=Windows installer build diagnostic::$escaped"
+              }
+            }
+          }
+          exit $buildExitCode
 
       - name: Verify installer exists
         shell: pwsh
