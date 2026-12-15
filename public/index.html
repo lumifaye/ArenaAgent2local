@@ -64,7 +64,7 @@
         <p id="sidebarSecurityCopy">Arena can request scoped actions. In Ask mode, text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, and shell commands wait for you here. Optional Web tools start disabled and require local confirmation.</p>
       </div>
       <button class="settings-launcher" id="openSettingsBtn" type="button" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settingsDialog"><span class="settings-launcher-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
-      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.28</span></div>
+      <div class="sidebar-footer"><span class="mini-avatar">A</span><span><strong>Arena Local</strong><small>Desktop companion</small></span><span class="footer-version" id="appVersion">v0.1.29</span></div>
     </aside>
 
     <button class="chat-focus-peek" id="chatFocusPeekBtn" type="button" aria-label="Open Arena Local quick controls" aria-controls="chatFocusDrawer" aria-expanded="false" title="Open Arena Local quick controls"><span aria-hidden="true">›</span></button>
@@ -84,7 +84,7 @@
           <button class="secondary-button chat-focus-stop chat-focus-action-wide" id="chatFocusStopTunnelBtn" type="button" hidden>Stop connection</button>
           <button class="secondary-button chat-focus-action-wide" id="chatFocusChooseWorkspaceBtn" type="button">Choose workspace folder</button>
         </div>
-        <p class="chat-focus-connection-note" id="chatFocusConnectionNote">Choose ngrok, Pinggy.io, or Cloudflare Tunnel in the full connection panel to start a remote link.</p>
+        <p class="chat-focus-connection-note" id="chatFocusConnectionNote">Use the HTTPS REST bridge for Arena Bash, or start OpenAI Secure MCP Tunnel below to connect ChatGPT’s MCP server option.</p>
       </section>
 
       <section class="chat-focus-group" aria-label="Permission controls">
@@ -126,7 +126,7 @@
       <header class="topbar">
         <div class="topbar-title"><span class="topbar-symbol">⌘</span><div><span class="eyebrow">ARENA AI · LOCAL DESKTOP BRIDGE</span><h1>Control center</h1></div></div>
         <div class="topbar-actions">
-          <div class="connection-pill disconnected" id="connectionPill"><span class="connection-dot"></span><span id="connectionLabel">REMOTE LINK OFF</span></div>
+          <div class="connection-pill disconnected" id="connectionPill"><span class="connection-dot"></span><span id="connectionLabel">REMOTE CONNECTIONS OFF</span></div>
           <button class="icon-button" id="rotatePairingTopBtn" type="button" title="Rotate pairing key" aria-label="Rotate pairing key">⟳</button>
         </div>
       </header>
@@ -198,6 +198,27 @@
               <p class="control-pause-notice" id="controlPauseNotice" role="status" aria-live="polite" hidden>Remote control is paused on this computer. The HTTPS link and pairing key are unchanged; health checks still work, but other requests are blocked. Pending approvals are cancelled. Actions already running may finish.</p>
             </div>
             <div class="bridge-disclaimer"><span>!</span><p id="bridgeDisclaimerCopy">The bearer key lets Arena read files in this workspace. Rotate or stop the link to revoke it. Text writes/edits, binary uploads, folder creation, file copy/move/rename, Git commits, shell commands, and changing Roblox Studio tools pause for desktop approval in Ask mode. Web search and scraping start disabled and require native confirmation to enable.</p></div>
+          </section>
+
+          <section class="openai-mcp-card panel" id="openaiMcp" aria-labelledby="openAiMcpTitle">
+            <div class="card-heading">
+              <div><span class="section-eyebrow">CHATGPT MCP CONNECTOR</span><h2 id="openAiMcpTitle">OpenAI Secure MCP Tunnel</h2></div>
+              <span class="openai-mcp-status-tag" id="openAiMcpStatusTag" data-state="disconnected">NOT CONNECTED</span>
+            </div>
+            <p class="openai-mcp-intro">A separate connection path for the ChatGPT website’s MCP server option. Arena Local runs a loopback-only MCP server and the pinned OpenAI tunnel-client runtime; ngrok, Pinggy.io, and Cloudflare remain separate REST bridge providers.</p>
+            <div class="openai-mcp-config">
+              <div class="openai-mcp-field"><label for="openAiMcpTunnelId">OpenAI Tunnel ID</label><input id="openAiMcpTunnelId" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="tunnel_…"><small>Use the complete tunnel ID from OpenAI Tunnels.</small></div>
+              <div class="openai-mcp-field"><label for="openAiMcpRuntimeApiKey">Runtime API key</label><input id="openAiMcpRuntimeApiKey" type="password" autocomplete="new-password" placeholder="Paste a runtime API key"><small>Needs Tunnels Read + Use. Do not use an admin key. Stored only with OS secure storage when available.</small></div>
+              <div class="openai-mcp-config-actions"><button class="secondary-button" id="saveOpenAiMcpSettingsBtn" type="button">Save connection details</button><button class="text-button" id="forgetOpenAiRuntimeKeyBtn" type="button" hidden>Forget runtime key</button></div>
+            </div>
+            <div class="openai-mcp-connector-row"><div><span class="openai-mcp-label">CHATGPT CONNECTOR URL</span><code id="openAiMcpConnectorUrl">—</code></div><button class="secondary-button" id="copyOpenAiMcpUrlBtn" type="button" disabled>Copy URL</button></div>
+            <p class="openai-mcp-hint">After saving a tunnel ID and runtime key, add this HTTPS URL to the ChatGPT website’s MCP connector settings. Start the local runtime here to connect it. The runtime key stays on this computer and is distinct from an admin key.</p>
+            <div class="openai-mcp-controls">
+              <span class="openai-mcp-runtime-status" id="openAiMcpRuntimeStatus" role="status" aria-live="polite">Runtime stopped.</span>
+              <div class="openai-mcp-control-buttons"><button class="primary-button" id="startOpenAiMcpTunnelBtn" type="button" disabled>Start OpenAI Secure MCP Tunnel</button><button class="secondary-button" id="pauseOpenAiMcpControlBtn" type="button" hidden aria-pressed="false">Pause control</button><button class="danger-text-button" id="stopOpenAiMcpTunnelBtn" type="button" hidden>Stop tunnel</button></div>
+            </div>
+            <p class="openai-mcp-error" id="openAiMcpRuntimeError" role="alert" hidden></p>
+            <p class="openai-mcp-safety-note">The MCP server reuses Arena Local’s existing task lifecycle and local safety gates: workspace scope, pause, Read only, Ask approvals, No-Ask confirmation, Git/web/Roblox toggles, and file protections. In Ask mode, changes wait for approval in this desktop app; use <code>get_task_status</code> to check a pending task. Pausing blocks MCP requests without changing the OpenAI tunnel ID or key.</p>
           </section>
 
           <section class="chat-card panel" id="chat" aria-labelledby="chatTitle">

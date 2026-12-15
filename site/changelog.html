@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102a66">
-  <meta name="description" content="Arena Local v0.1.28 adds protected 50 MiB local-file downloads into Arena, with Base64 bytes and SHA-256 verification.">
+  <meta name="description" content="Arena Local v0.1.29 adds ChatGPT website MCP access through OpenAI Secure MCP Tunnel, with local approvals and workspace protections.">
   <meta property="og:title" content="Updates — Arena Local">
-  <meta property="og:description" content="See what's new in Arena Local v0.1.28: transfer local files into Arena with workspace protections and a 50 MiB per-file limit.">
+  <meta property="og:description" content="See what's new in Arena Local v0.1.29: connect ChatGPT through OpenAI Secure MCP Tunnel while local approvals and workspace protections stay in control.">
   <title>Updates // Arena Local</title>
   <link rel="canonical" href="https://lumifaye.github.io/ArenaAgent2local/changelog.html">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -28,8 +28,17 @@
       <main id="main" class="subpage-main">
         <p class="breadcrumb"><a href="./">Home</a><span aria-hidden="true">/</span> Updates</p>
         <section class="page-hero page-hero-compact" aria-labelledby="page-title">
-          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Bring files into Arena.<br><span>Keep local protections.</span></h1><p>Version 0.1.28 adds the read-only <code>download_file</code> bridge action, returning requested local files to Arena as verified Base64 data up to 50 MiB per file.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.28/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.28 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.28/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.28" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
-          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.28</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+          <div><p class="eyebrow">RELEASE NOTES / NOVEMBER 25, 2026 UTC</p><h1 id="page-title">Connect ChatGPT to Arena.<br><span>Keep local approvals.</span></h1><p>Version 0.1.29 adds the ChatGPT website MCP connector through OpenAI Secure MCP Tunnel. Arena Local keeps task permissions, pause controls, and approvals on this computer.</p><div class="hero-inline-links"><a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.29/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.29 Windows installer">Download installer <span aria-hidden="true">↓</span></a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.29/ArenaLocalBeta.exe">Download C++ beta ↗</a><a class="quiet-link" href="https://github.com/lumifaye/ArenaAgent2local/releases/tag/v0.1.29" target="_blank" rel="noopener noreferrer">Open the release ↗</a></div></div>
+          <div class="release-badge"><span>ARENA LOCAL</span><strong>0.1.29</strong><small>DESKTOP UPDATE<br>WINDOWS X64</small></div>
+        </section>
+
+        <section class="page-section" aria-label="Version 0.1.29 release notes">
+          <article class="changelog-entry"><div class="changelog-marker"><span>0.1.29</span><small>NOV 25, 2026 UTC</small></div><div class="changelog-content">
+            <div class="change-group"><span class="change-label change-added">ADDED</span><ul><li>Add ChatGPT website MCP connector support through the pinned OpenAI Secure MCP Tunnel <code>tunnel-client</code> runtime and a locally configured tunnel ID and runtime API key.</li><li>Expose Arena Local actions through an authenticated loopback-only MCP server; MCP actions reuse the existing task validation, workspace scope, pause state, local integration toggles, task status, permission modes, and approval queue.</li><li>Show connector setup and runtime status in the desktop control center, with clear local start and stop controls.</li></ul></div>
+            <div class="change-group"><span class="change-label change-tuned">SAFETY</span><ul><li>Encrypt the runtime API key with Electron secure storage when available; keep MCP authentication on loopback and out of the ChatGPT connector URL.</li><li>Fail closed while remote control is paused, preserve Ask-mode approval for changes, and reset dangerous access modes after an unexpected tunnel runtime exit.</li><li>Bundle the upstream runtime outside the application archive with its license and SPDX notices; release checks verify the version, executable hash, and command help.</li></ul></div>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.29/Arena-Local-Setup.exe" aria-label="Download Arena Local v0.1.29 Windows installer">Download v0.1.29 installer <span aria-hidden="true">↓</span></a>
+            <a class="page-button page-button-primary" href="https://github.com/lumifaye/ArenaAgent2local/releases/download/v0.1.29/ArenaLocalBeta.exe" aria-label="Download Arena Local C++ beta executable">Download standalone C++ beta <span aria-hidden="true">↓</span></a>
+          </div></article>
         </section>
 
         <section class="page-section" aria-label="Version 0.1.28 release notes">

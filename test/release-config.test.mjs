@@ -53,6 +53,24 @@ test('dependency lockfile patches vulnerable versions without breaking legacy mi
   assert.deepEqual(glob.sync('package.json', { cwd: repositoryRoot }), ['package.json']);
 });
 
+test('pinned OpenAI tunnel-client runtime is prepared and packaged outside ASAR', () => {
+  assert.equal(packageJson.scripts['prepare:openai-runtime'], 'node scripts/prepare-openai-tunnel-runtime.mjs');
+  assert.match(packageJson.scripts.dist, /prepare:openai-runtime && electron-builder/);
+  assert.match(packageJson.scripts['dist:win'], /prepare:openai-runtime/);
+  assert.deepEqual(packageJson.build.extraResources, [{
+    from: 'build/openai-tunnel-runtime',
+    to: 'openai-tunnel-runtime',
+    filter: ['**/*'],
+  }]);
+  assert.ok(releaseWorkflow.includes('Prepare and verify the pinned OpenAI tunnel-client runtime'));
+  assert.ok(releaseWorkflow.includes('resources/openai-tunnel-runtime'));
+  assert.ok(releaseWorkflow.includes('manifest.executableSha256'));
+  assert.ok(releaseWorkflow.includes('tunnel-client-runtime-v0.0.21-windows-amd64.spdx.json'));
+  assert.ok(releaseWorkflow.includes("flavor=runtime"));
+  assert.ok(releaseWorkflow.includes('run --help'));
+  assert.ok(desktopMain.includes('inspectOpenAiTunnelRuntimeBundle'));
+});
+
 test('desktop control center uses the website electric-blue retro theme', () => {
   assert.ok(desktopUi.includes('href="./desktop-theme.css"'));
   assert.match(desktopTheme, /--electric:\s*#36c7ff/i);
@@ -77,6 +95,7 @@ test('desktop app element registry covers all references and matches the HTML', 
 
 test('updates page shows release publication dates and links to versioned installer downloads', () => {
   const releaseDates = {
+    '0.1.29': 'NOV 25, 2026 UTC',
     '0.1.28': 'NOV 25, 2026 UTC',
     '0.1.27': 'NOV 25, 2026 UTC',
     '0.1.26': 'NOV 25, 2026 UTC',
@@ -150,12 +169,31 @@ test('published v0.1.27 release entry and downloads remain intact', () => {
   assert.ok(entry.includes('activate automatically'));
 });
 
-test('current v0.1.28 release adds protected local-to-Arena file downloads', () => {
-  assert.equal(packageJson.version, '0.1.28');
+test('current v0.1.29 release adds OpenAI Secure MCP Tunnel with local safety gates', () => {
+  assert.equal(packageJson.version, '0.1.29');
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages[''].version, packageJson.version);
-  assert.ok(desktopUi.includes('id="appVersion">v0.1.28</span>'));
+  assert.ok(desktopUi.includes('id="appVersion">v0.1.29</span>'));
+  assert.match(readme, /currently `0\.1\.29`; its matching release tag is `v0\.1\.29`/);
 
+  const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.29 release notes">');
+  assert.notEqual(start, -1);
+  const end = changelogPage.indexOf('</section>', start);
+  const entry = changelogPage.slice(start, end);
+  assert.ok(entry.includes('<small>NOV 25, 2026 UTC</small>'));
+  assert.ok(entry.includes('releases/download/v0.1.29/Arena-Local-Setup.exe'));
+  assert.ok(entry.includes('releases/download/v0.1.29/ArenaLocalBeta.exe'));
+  assert.ok(entry.includes('tunnel-client'));
+  assert.ok(entry.includes('loopback-only MCP server'));
+  assert.ok(entry.includes('permission modes, and approval queue'));
+
+  assert.match(desktopMain, /stopOpenAiMcpTunnel\(reason, \{ forceCleanup: true \}\)/);
+  assert.match(desktopMain, /async function stopOpenAiMcpTunnel\([\s\S]*?forceCleanup = false/);
+  assert.match(desktopMain, /runtimeErroredAndExited && restConnectionActive/);
+  assert.match(desktopMain, /runtimeErroredAndExited && !forceCleanup/);
+});
+
+test('published v0.1.28 release retains its protected local-to-Arena file downloads', () => {
   const start = changelogPage.indexOf('<section class="page-section" aria-label="Version 0.1.28 release notes">');
   assert.notEqual(start, -1);
   const end = changelogPage.indexOf('</section>', start);

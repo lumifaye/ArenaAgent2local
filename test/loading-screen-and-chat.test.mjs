@@ -199,7 +199,7 @@ test('embedded arena.ai chat auto-loads by default with a manual-load preference
   assert.match(desktopAppJs, /if \(els\.chatFocusReloadBtn\) els\.chatFocusReloadBtn\.disabled = false/);
   const quickConnectionHandler = desktopAppJs.slice(desktopAppJs.indexOf('function updateConnectionPanel()'), desktopAppJs.indexOf('function updateRobloxMcpPanel()'));
   assert.match(quickConnectionHandler, /chatFocusConnectionStatus\.dataset\.state = quickConnectionState/);
-  assert.match(quickConnectionHandler, /chatFocusStartTunnelBtn\.disabled = !configured \|\| busy \|\| live/);
+  assert.match(quickConnectionHandler, /chatFocusStartTunnelBtn\.disabled = !configured \|\| busy \|\| remoteLive \|\| connectionSettingsDirty/);
   assert.match(quickConnectionHandler, /chatFocusPauseControlBtn\.textContent = controlPaused \? 'Resume control' : 'Pause control'/);
   assert.match(quickConnectionHandler, /chatFocusStopTunnelBtn\.hidden = !quickLinkActive/);
   assert.match(desktopAppJs, /chatFocusApprovalCount\.textContent = String\(pending\.length\)/);

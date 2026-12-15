@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promises as fs } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createRemoteApi } from '../src/remote-api.mjs';
+import { createArenaMcpServer } from '../src/mcp-server.mjs';
 import { executeGitCommit, executeGitPush, executeLocalReadTool, getGitRepositoryConfig, initializeGitRepository, prepareGitCommitPreview, prepareGitPushPreview, saveGitRepositoryConfig, saveRepositoryInstructions, stageGitFiles, unstageGitFiles } from '../src/local-tools.mjs';
 import { listGithubRepositories, normalizeGithubToken, verifyGithubToken } from '../src/github-api.mjs';
 import { RobloxMcpClient } from '../src/roblox-mcp-client.mjs';
@@ -21,6 +22,8 @@ import {
   normalizeDangerousModeDefaults,
 } from './safety-defaults.mjs';
 import { normalizeNgrokUrlSettings } from './ngrok-settings.mjs';
+import { normalizeOpenAiMcpSettings, openAiMcpConnectorUrl, validateOpenAiRuntimeApiKey } from './openai-mcp-settings.mjs';
+import { OPENAI_TUNNEL_CLIENT_VERSION, inspectOpenAiTunnelRuntimeBundle } from '../src/openai-tunnel-runtime.mjs';
 import { normalizeTunnelSettings } from './tunnel-settings.mjs';
 import { startPinggyTunnel } from './pinggy-tunnel.mjs';
 import { startCloudflareTunnel } from './cloudflare-tunnel.mjs';
@@ -29,6 +32,7 @@ import { ARENA_BTW_CHAT_URL, ARENA_CHAT_FIREFOX_USER_AGENT, ARENA_CHAT_PARTITION
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_ENTRY_PATH = path.resolve(HERE, '..', 'public', 'index.html');
 const DEFAULT_PERMISSION_MODE = 'ask';
+const OPENAI_TUNNEL_RUNTIME_START_TIMEOUT_MS = 45_000;
 const FULL_NO_ASK_WARNING = 'you are SERIOUSLY playing with fire right now. please do NOT use this on a main computer and instead ONLY use this on a computer you do NOT care about at all. I\'m serious. like. really serious. PLEASE. LISTEN. this setting is for purely expiermental purposes';
 const FULL_NO_ASK_CHALLENGE_TTL_MS = 3 * 60_000;
 const FULL_NO_ASK_CHALLENGE_TTL_NS = BigInt(FULL_NO_ASK_CHALLENGE_TTL_MS) * 1_000_000n;
@@ -37,6 +41,15 @@ let cppBetaProcess = null;
 let arenaChatContentsView = null;
 let api = null;
 let robloxMcp = null;
+let arenaMcpServer = null;
+let openAiMcpRuntimeProcess = null;
+let openAiMcpRuntimeStartPromise = null;
+let openAiMcpRuntimeStopPromise = null;
+let openAiMcpRuntimeGeneration = 0;
+let openAiMcpRuntimeHealthUrlFile = '';
+let openAiMcpRuntimeStatus = 'disconnected';
+let openAiMcpRuntimeError = '';
+let mcpServerPort = null;
 let apiPort = null;
 let workspaceRoot = null;
 let lastWorkspaceRoot = null;
@@ -56,6 +69,9 @@ let combinedAccessUnlockChallenge = null;
 let combinedAccessUnlockStarting = false;
 let ngrokAuthtoken = '';
 let savedEncryptedNgrokToken = '';
+let openAiMcpTunnelId = '';
+let openAiRuntimeApiKey = '';
+let savedEncryptedOpenAiRuntimeApiKey = '';
 let tunnelProvider = 'ngrok';
 let ngrokUrlSettings = normalizeNgrokUrlSettings();
 let githubToken = '';
@@ -81,6 +97,15 @@ function tunnelProviderName(provider = tunnelProvider) {
   if (provider === 'pinggy') return 'Pinggy.io';
   if (provider === 'cloudflare') return 'Cloudflare Tunnel';
   return 'ngrok';
+}
+
+function hasOpenAiMcpRuntimeConnection() {
+  return Boolean(openAiMcpRuntimeProcess || openAiMcpRuntimeStartPromise || openAiMcpRuntimeStopPromise
+    || ['starting', 'connected', 'stopping'].includes(openAiMcpRuntimeStatus));
+}
+
+function hasActiveRemoteConnection() {
+  return Boolean(tunnelListener || tunnelStartPromise || tunnelStopPromise || hasOpenAiMcpRuntimeConnection());
 }
 
 function assertTrustedUiEvent(event) {
@@ -155,7 +180,7 @@ function applySavedDangerousModeDefaults({ force = false, disableUnselected = tr
 async function confirmDangerousModeDefaultsSetup(requestedDefaults) {
   if (dangerousDefaultsSetupStarting) throw new Error('The dangerous-default warning sequence is already open.');
   const hasActiveTasks = () => [...(api?.getTasks() || [])].some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
-  if (tunnelListener || tunnelStartPromise || tunnelStopPromise || hasActiveTasks()) {
+  if (hasActiveRemoteConnection() || hasActiveTasks()) {
     throw new Error('Stop the remote connection and finish all active requests before enabling automatic dangerous defaults.');
   }
   const initialScope = { fullComputerAccess, permissionMode, workspaceRoot, pairingToken, tunnelGeneration };
@@ -184,7 +209,7 @@ async function confirmDangerousModeDefaultsSetup(requestedDefaults) {
       const scopeUnchanged = fullComputerAccess === initialScope.fullComputerAccess
         && permissionMode === initialScope.permissionMode && workspaceRoot === initialScope.workspaceRoot
         && pairingToken === initialScope.pairingToken && tunnelGeneration === initialScope.tunnelGeneration;
-      if (!scopeUnchanged || tunnelListener || tunnelStartPromise || tunnelStopPromise || hasActiveTasks()) {
+      if (!scopeUnchanged || hasActiveRemoteConnection() || hasActiveTasks()) {
         throw new Error('The local access state changed during the warning sequence. Dangerous defaults were not saved.');
       }
     }
@@ -230,6 +255,13 @@ async function loadPreferences() {
     if (stored.permissionMode === 'ask' || stored.permissionMode === 'read-only') permissionMode = stored.permissionMode;
     if (typeof stored.encryptedNgrokToken === 'string') savedEncryptedNgrokToken = stored.encryptedNgrokToken;
     try {
+      const openAiMcpSettings = normalizeOpenAiMcpSettings({ tunnelId: stored.openAiMcpTunnelId ?? '' });
+      openAiMcpTunnelId = openAiMcpSettings.tunnelId;
+    } catch (error) {
+      console.error(`[arena-local] Ignoring invalid OpenAI MCP settings: ${error.message}`);
+    }
+    if (typeof stored.encryptedOpenAiRuntimeApiKey === 'string') savedEncryptedOpenAiRuntimeApiKey = stored.encryptedOpenAiRuntimeApiKey;
+    try {
       const tunnelSettings = normalizeTunnelSettings(stored.tunnelSettings ?? {
         provider: stored.tunnelProvider ?? 'ngrok',
         ngrokUrlSettings: stored.ngrokUrlSettings ?? {},
@@ -249,6 +281,10 @@ async function loadPreferences() {
       if (savedEncryptedGithubToken) {
         try { githubToken = safeStorage.decryptString(Buffer.from(savedEncryptedGithubToken, 'base64')); }
         catch { githubToken = ''; }
+      }
+      if (savedEncryptedOpenAiRuntimeApiKey) {
+        try { openAiRuntimeApiKey = validateOpenAiRuntimeApiKey(safeStorage.decryptString(Buffer.from(savedEncryptedOpenAiRuntimeApiKey, 'base64'))); }
+        catch { openAiRuntimeApiKey = ''; }
       }
     }
   } catch (error) {
@@ -279,6 +315,13 @@ async function savePreferences() {
       savedEncryptedGithubToken = '';
     }
   }
+  if (openAiRuntimeApiKey && encryptionAvailable()) {
+    try {
+      savedEncryptedOpenAiRuntimeApiKey = safeStorage.encryptString(openAiRuntimeApiKey).toString('base64');
+    } catch {
+      savedEncryptedOpenAiRuntimeApiKey = '';
+    }
+  }
   const config = {
     workspaceRoot: workspaceRoot || lastWorkspaceRoot,
     gitIntegrationEnabled,
@@ -291,6 +334,8 @@ async function savePreferences() {
     dangerousModeDefaultsConsentVersion,
     permissionMode: permissionMode === 'no-ask' ? 'ask' : permissionMode,
     encryptedNgrokToken: savedEncryptedNgrokToken,
+    openAiMcpTunnelId,
+    encryptedOpenAiRuntimeApiKey: savedEncryptedOpenAiRuntimeApiKey,
     tunnelSettings: { provider: tunnelProvider, ngrokUrlSettings },
     ngrokUrlSettings,
     encryptedGithubToken: savedEncryptedGithubToken,
@@ -334,6 +379,19 @@ function snapshot() {
     tunnelStopping: Boolean(tunnelStopPromise),
     tunnelUrl,
     tunnelProvider,
+    openAiMcp: {
+      tunnelId: openAiMcpTunnelId,
+      connectorUrl: openAiMcpConnectorUrl(openAiMcpTunnelId),
+      runtimeApiKeyConfigured: Boolean(openAiRuntimeApiKey || savedEncryptedOpenAiRuntimeApiKey),
+      runtimeApiKeyUsable: Boolean(openAiRuntimeApiKey),
+      runtimeApiKeyPersistent: Boolean(savedEncryptedOpenAiRuntimeApiKey),
+      runtimeVersion: OPENAI_TUNNEL_CLIENT_VERSION,
+      status: openAiMcpRuntimeStatus,
+      active: openAiMcpRuntimeStatus === 'connected' && Boolean(openAiMcpRuntimeProcess),
+      starting: Boolean(openAiMcpRuntimeStartPromise),
+      stopping: Boolean(openAiMcpRuntimeStopPromise),
+      error: openAiMcpRuntimeError,
+    },
     controlPaused: Boolean(api?.isControlPaused()),
     ngrokTokenConfigured: Boolean(ngrokAuthtoken),
     ngrokTokenPersistent: Boolean(savedEncryptedNgrokToken),
@@ -522,7 +580,7 @@ async function runFullComputerNoAskUnlockFlow() {
     throw new Error('A combined-mode unlock is already in progress. Finish or cancel it first.');
   }
   combinedAccessUnlockChallenge = null;
-  if (tunnelListener || tunnelStartPromise || tunnelStopPromise) {
+  if (hasActiveRemoteConnection()) {
     throw new Error('Stop the remote connection before requesting the combined-mode unlock.');
   }
   if ([...(api?.getTasks() || [])].some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status))) {
@@ -546,7 +604,7 @@ async function runFullComputerNoAskUnlockFlow() {
     && permissionMode === initialScope.permissionMode && permissionMode !== 'no-ask'
     && workspaceRoot === initialScope.workspaceRoot && pairingToken === initialScope.pairingToken;
   const hasActiveTasks = [...(api?.getTasks() || [])].some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
-  if (!stillInInitialScope || tunnelListener || tunnelStartPromise || tunnelStopPromise || hasActiveTasks) {
+  if (!stillInInitialScope || hasActiveRemoteConnection() || hasActiveTasks) {
     throw new Error('The local access state changed. No-Ask was not enabled; start the warning sequence again while disconnected.');
   }
 
@@ -618,11 +676,371 @@ async function startLocalApi() {
   });
 }
 
+async function startLocalMcpServer() {
+  if (arenaMcpServer?.server?.listening) return;
+  if (!api) throw new Error('The local task bridge must start before the MCP server.');
+  const mcp = createArenaMcpServer({
+    executeAction: (action, args, options) => api.executeMcpAction(action, args, options),
+    getTaskStatus: (taskId) => api.getMcpTaskStatus(taskId),
+    getRobloxTools: () => api.getMcpRobloxTools(),
+    getToolAccess: () => ({ gitIntegrationEnabled, robloxMcpEnabled, webToolsEnabled }),
+    getRobloxMcpEnabled: () => robloxMcpEnabled,
+    getRobloxMcpState: () => robloxMcpEnabled
+      ? (robloxMcp?.getState() || { status: 'disconnected', toolCount: 0 })
+      : { status: 'disabled', error: 'Roblox Studio MCP is disabled locally in Arena Local.', toolCount: 0 },
+    getControlPaused: () => !api || api.isControlPaused(),
+    version: app.getVersion(),
+    onError: () => console.error('[arena-local] The local MCP endpoint rejected a request.'),
+  });
+  arenaMcpServer = mcp;
+  await new Promise((resolve, reject) => {
+    mcp.server.once('error', reject);
+    mcp.server.listen(0, '127.0.0.1', () => {
+      mcp.server.off('error', reject);
+      mcpServerPort = mcp.server.address().port;
+      resolve();
+    });
+  });
+}
+
+async function stopLocalMcpServer() {
+  const server = arenaMcpServer?.server;
+  if (server?.listening) await new Promise((resolve) => server.close(() => resolve()));
+  arenaMcpServer = null;
+  mcpServerPort = null;
+}
+
+function getOpenAiRuntimeDirectory() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'openai-tunnel-runtime')
+    : path.resolve(HERE, '..', 'build', 'openai-tunnel-runtime');
+}
+
+function runtimeFailureMessage(error, spawnError = null) {
+  if (spawnError?.code === 'ENOENT') {
+    return 'The pinned OpenAI tunnel-client runtime is missing. Rebuild or reinstall Arena Local with its verified runtime bundle.';
+  }
+  let message = error instanceof Error ? error.message : String(error || 'OpenAI Secure MCP Tunnel failed.');
+  for (const secret of [openAiRuntimeApiKey, arenaMcpServer?.authToken]) {
+    if (secret) message = message.replaceAll(secret, '[redacted]');
+  }
+  return message.slice(0, 1_000);
+}
+
+async function inspectOpenAiRuntimeBundle() {
+  return inspectOpenAiTunnelRuntimeBundle({ runtimeDirectory: getOpenAiRuntimeDirectory() });
+}
+
+function resolveOpenAiHealthUrl(value) {
+  const candidate = String(value || '').trim();
+  if (!candidate || /[\r\n]/.test(candidate)) throw new Error('The tunnel-client runtime returned an invalid health URL.');
+  const healthUrl = new URL(candidate);
+  if (healthUrl.protocol !== 'http:' || healthUrl.hostname !== '127.0.0.1' || !healthUrl.port
+    || healthUrl.username || healthUrl.password || healthUrl.search || healthUrl.hash) {
+    throw new Error('The tunnel-client runtime returned an unsafe health URL.');
+  }
+  healthUrl.pathname = '/readyz';
+  return healthUrl;
+}
+
+function openAiRuntimeEnvironment() {
+  const env = {};
+  const safePlatformVariables = [
+    'PATH', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA',
+    'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE',
+    'SSL_CERT_FILE', 'SSL_CERT_DIR',
+  ];
+  for (const name of safePlatformVariables) {
+    if (typeof process.env[name] === 'string' && process.env[name]) env[name] = process.env[name];
+  }
+  env.CONTROL_PLANE_BASE_URL = 'https://api.openai.com';
+  env.CONTROL_PLANE_TUNNEL_ID = openAiMcpTunnelId;
+  env.CONTROL_PLANE_API_KEY = openAiRuntimeApiKey;
+  env.MCP_SERVER_URL = `http://127.0.0.1:${mcpServerPort}/mcp`;
+  env.MCP_EXTRA_HEADERS = `x-arena-local-key: ${arenaMcpServer.authToken}`;
+  env.MCP_OAUTH_DISCOVERY = 'disabled';
+  return env;
+}
+
+async function waitForOpenAiRuntimeReady(child, healthUrlFile, generation, spawnError) {
+  const deadline = Date.now() + OPENAI_TUNNEL_RUNTIME_START_TIMEOUT_MS;
+  let lastReadinessStatus = '';
+  while (Date.now() < deadline) {
+    if (generation !== openAiMcpRuntimeGeneration || openAiMcpRuntimeProcess !== child) {
+      throw new Error('OpenAI Secure MCP Tunnel startup was cancelled locally.');
+    }
+    if (spawnError.error) throw spawnError.error;
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`The tunnel-client runtime exited before becoming ready${child.signalCode ? ` (${child.signalCode})` : ` (exit ${child.exitCode})`}.`);
+    }
+    let urlFileText = '';
+    try { urlFileText = await fs.readFile(healthUrlFile, 'utf8'); }
+    catch { /* The runtime has not written its ephemeral health URL yet. */ }
+    if (urlFileText.trim()) {
+      try {
+        const healthUrl = resolveOpenAiHealthUrl(urlFileText);
+        const response = await fetch(healthUrl, { redirect: 'error', signal: AbortSignal.timeout(1_500) });
+        await response.body?.cancel().catch(() => {});
+        if (response.ok) return healthUrl;
+        lastReadinessStatus = `readiness returned HTTP ${response.status}`;
+      } catch (error) {
+        lastReadinessStatus = error.message || 'health endpoint is not ready';
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`The OpenAI tunnel-client runtime did not become ready within ${Math.round(OPENAI_TUNNEL_RUNTIME_START_TIMEOUT_MS / 1_000)} seconds${lastReadinessStatus ? `; ${lastReadinessStatus}` : ''}.`);
+}
+
+function waitForOpenAiChildClose(child, timeoutMs) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const finish = (closed) => {
+      clearTimeout(timer);
+      child.off('close', onClose);
+      resolve(closed);
+    };
+    const onClose = () => finish(true);
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    child.once('close', onClose);
+  });
+}
+
+async function terminateOpenAiRuntime(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  child.kill('SIGTERM');
+  if (await waitForOpenAiChildClose(child, 8_000)) return;
+  child.kill('SIGKILL');
+  await waitForOpenAiChildClose(child, 2_000);
+}
+
+async function startOpenAiMcpTunnel() {
+  if (finishingQuit) throw new Error('Arena Local is closing.');
+  if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before starting OpenAI Secure MCP Tunnel.');
+  if (combinedAccessUnlockStarting || combinedAccessUnlockChallenge) throw new Error('Finish or cancel the local combined-mode unlock before starting OpenAI Secure MCP Tunnel.');
+  if (needsFullComputerNoAskUnlockForSavedNoAskDefault({
+    defaults: dangerousModeDefaults,
+    consentVersion: dangerousModeDefaultsConsentVersion,
+    fullComputerAccess,
+    fullComputerNoAskAuthorized,
+  })) {
+    throw new Error('No-Ask is saved as a default, but full-computer access is session-only. Select No-Ask locally and complete the slide-to-unlock, or save both defaults in Settings before connecting.');
+  }
+  if (tunnelStopPromise) await tunnelStopPromise;
+  if (tunnelListener || tunnelStartPromise || tunnelStopPromise) {
+    throw new Error('Stop the ngrok, Pinggy.io, or Cloudflare remote connection before starting OpenAI Secure MCP Tunnel.');
+  }
+  if (openAiMcpRuntimeStopPromise) await openAiMcpRuntimeStopPromise;
+  if (openAiMcpRuntimeStatus === 'connected' && openAiMcpRuntimeProcess) return snapshot();
+  if (openAiMcpRuntimeStartPromise) {
+    await openAiMcpRuntimeStartPromise;
+    return snapshot();
+  }
+  if (!openAiMcpTunnelId) throw new Error('Enter and save the OpenAI tunnel ID first.');
+  if (!openAiRuntimeApiKey) {
+    throw new Error(savedEncryptedOpenAiRuntimeApiKey
+      ? 'The saved runtime API key is not available from this device’s secure storage. Re-enter the runtime key and save it again.'
+      : 'Enter and save an OpenAI runtime API key. Do not use an admin key.');
+  }
+  if (!mcpServerPort || !arenaMcpServer?.server?.listening) throw new Error('Arena Local’s local MCP server is not ready. Restart the app and try again.');
+  if (hasConfiguredDangerousModeDefaults()) {
+    applySavedDangerousModeDefaults({ force: true, disableUnselected: false });
+    api?.cancelPendingChanges('Saved dangerous-mode defaults were applied before starting OpenAI Secure MCP Tunnel.');
+    api?.clearApprovedActions();
+    publishState();
+  }
+  if (fullComputerAccess && permissionMode === 'no-ask' && !fullComputerNoAskAuthorized) {
+    throw new Error('The local safety unlock confirmation is required for full-computer No-Ask mode.');
+  }
+
+  const generation = ++openAiMcpRuntimeGeneration;
+  openAiMcpRuntimeStatus = 'starting';
+  openAiMcpRuntimeError = '';
+  const attempt = (async () => {
+    let child = null;
+    let spawnError = { error: null };
+    let healthUrlFile = '';
+    try {
+      if (fullComputerAccess && permissionMode === 'no-ask') {
+        const savedCombinedDefaults = dangerousModeDefaultsConsentVersion === DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION
+          && dangerousModeDefaults.fullComputerAccessDefault && dangerousModeDefaults.noAskModeDefault;
+        if (!savedCombinedDefaults && !(await confirmCombinedFullNoAskStart())) {
+          throw new Error('The full-computer No-Ask OpenAI Secure MCP Tunnel connection was cancelled.');
+        }
+        if (!fullComputerAccess || permissionMode !== 'no-ask' || !fullComputerNoAskAuthorized) {
+          throw new Error('The local combined access state changed. No OpenAI Secure MCP Tunnel connection was started.');
+        }
+      }
+      const bundle = await inspectOpenAiRuntimeBundle();
+      if (generation !== openAiMcpRuntimeGeneration || finishingQuit) throw new Error('OpenAI Secure MCP Tunnel startup was cancelled locally.');
+      healthUrlFile = path.join(app.getPath('userData'), `openai-tunnel-health-${process.pid}-${crypto.randomUUID()}.url`);
+      await fs.rm(healthUrlFile, { force: true });
+      openAiMcpRuntimeHealthUrlFile = healthUrlFile;
+      child = spawn(bundle.executable, [
+        'run',
+        '--health.listen-addr', '127.0.0.1:0',
+        '--health.url-file', healthUrlFile,
+      ], {
+        cwd: app.getPath('userData'),
+        env: openAiRuntimeEnvironment(),
+        windowsHide: true,
+        stdio: ['ignore', 'ignore', 'ignore'],
+      });
+      openAiMcpRuntimeProcess = child;
+      child.once('error', (error) => { spawnError.error = error; });
+      child.once('exit', (code, signal) => {
+        if (openAiMcpRuntimeProcess !== child) return;
+        openAiMcpRuntimeProcess = null;
+        if (openAiMcpRuntimeStopPromise) {
+          publishState();
+          return;
+        }
+        const reason = `The OpenAI tunnel-client runtime exited${signal ? ` (${signal})` : ` with code ${code ?? 'unknown'}`}.`;
+        const wasReady = openAiMcpRuntimeStatus === 'connected';
+        openAiMcpRuntimeStatus = 'error';
+        openAiMcpRuntimeError = reason;
+        publishState();
+        if (wasReady) {
+          void stopOpenAiMcpTunnel(reason, { forceCleanup: true }).then(() => {
+            openAiMcpRuntimeStatus = 'error';
+            openAiMcpRuntimeError = reason;
+            publishState();
+          }).catch((error) => {
+            openAiMcpRuntimeStatus = 'error';
+            openAiMcpRuntimeError = runtimeFailureMessage(error);
+            publishState();
+          });
+        }
+      });
+
+      await waitForOpenAiRuntimeReady(child, healthUrlFile, generation, spawnError);
+      if (generation !== openAiMcpRuntimeGeneration || openAiMcpRuntimeProcess !== child) {
+        throw new Error('OpenAI Secure MCP Tunnel startup was cancelled locally.');
+      }
+      openAiMcpRuntimeStatus = 'connected';
+      openAiMcpRuntimeError = '';
+      publishState();
+    } catch (error) {
+      if (child && openAiMcpRuntimeProcess === child) {
+        await terminateOpenAiRuntime(child);
+        openAiMcpRuntimeProcess = null;
+      }
+      if (healthUrlFile) await fs.rm(healthUrlFile, { force: true }).catch(() => {});
+      if (openAiMcpRuntimeHealthUrlFile === healthUrlFile) openAiMcpRuntimeHealthUrlFile = '';
+      if (clearFullComputerAccess()) {
+        if (permissionMode === 'no-ask') {
+          permissionMode = 'ask';
+          await savePreferences().catch((saveError) => console.error(`[arena-local] Could not persist safe permission mode: ${saveError.message}`));
+        }
+      }
+      openAiMcpRuntimeStatus = 'error';
+      openAiMcpRuntimeError = runtimeFailureMessage(error, spawnError.error);
+      publishState();
+      throw new Error(openAiMcpRuntimeError);
+    }
+  })();
+  openAiMcpRuntimeStartPromise = attempt;
+  publishState();
+  try {
+    await attempt;
+  } finally {
+    if (openAiMcpRuntimeStartPromise === attempt) {
+      openAiMcpRuntimeStartPromise = null;
+      publishState();
+    }
+  }
+  return snapshot();
+}
+
+async function stopOpenAiMcpTunnel(reason = 'OpenAI Secure MCP Tunnel stopped locally.', { forceCleanup = false } = {}) {
+  if (openAiMcpRuntimeStopPromise) {
+    await openAiMcpRuntimeStopPromise;
+    return snapshot();
+  }
+  const runtimeErroredAndExited = openAiMcpRuntimeStatus === 'error'
+    && !openAiMcpRuntimeProcess && !openAiMcpRuntimeStartPromise;
+  const restConnectionActive = Boolean(tunnelListener || tunnelStartPromise || tunnelStopPromise);
+  if (runtimeErroredAndExited && restConnectionActive) {
+    if (openAiMcpRuntimeHealthUrlFile) await fs.rm(openAiMcpRuntimeHealthUrlFile, { force: true }).catch(() => {});
+    openAiMcpRuntimeHealthUrlFile = '';
+    if (!forceCleanup) {
+      openAiMcpRuntimeStatus = 'disconnected';
+      openAiMcpRuntimeError = '';
+    }
+    publishState();
+    return snapshot();
+  }
+  if (runtimeErroredAndExited && !forceCleanup) {
+    openAiMcpRuntimeStatus = 'disconnected';
+    openAiMcpRuntimeError = '';
+    if (openAiMcpRuntimeHealthUrlFile) await fs.rm(openAiMcpRuntimeHealthUrlFile, { force: true }).catch(() => {});
+    openAiMcpRuntimeHealthUrlFile = '';
+    publishState();
+    return snapshot();
+  }
+  const hasRuntimeState = openAiMcpRuntimeStatus !== 'disconnected'
+    || openAiMcpRuntimeProcess || openAiMcpRuntimeStartPromise;
+  const mustResetDangerousMode = permissionMode === 'no-ask' || fullComputerAccess;
+  if (!hasRuntimeState && !mustResetDangerousMode) return snapshot();
+
+  const stopping = Promise.resolve().then(async () => {
+    openAiMcpRuntimeGeneration += 1;
+    api?.setControlPaused(true);
+    openAiMcpRuntimeStatus = 'stopping';
+    openAiMcpRuntimeError = '';
+    publishState();
+
+    const child = openAiMcpRuntimeProcess;
+    const starting = openAiMcpRuntimeStartPromise;
+    await terminateOpenAiRuntime(child);
+    if (starting) await starting.catch(() => {});
+    if (openAiMcpRuntimeProcess === child) openAiMcpRuntimeProcess = null;
+
+    api?.cancelPendingChanges(reason);
+    api?.clearApprovedActions();
+    clearFullComputerAccess();
+    if (permissionMode === 'no-ask') {
+      permissionMode = 'ask';
+      await savePreferences().catch((error) => console.error(`[arena-local] Could not persist safe permission mode: ${error.message}`));
+    }
+    if (openAiMcpRuntimeHealthUrlFile) await fs.rm(openAiMcpRuntimeHealthUrlFile, { force: true }).catch(() => {});
+    openAiMcpRuntimeHealthUrlFile = '';
+    openAiMcpRuntimeStatus = 'disconnected';
+    openAiMcpRuntimeError = '';
+    api?.setControlPaused(false);
+    publishState();
+  });
+  openAiMcpRuntimeStopPromise = stopping;
+  try {
+    await stopping;
+  } finally {
+    if (openAiMcpRuntimeStopPromise === stopping) {
+      openAiMcpRuntimeStopPromise = null;
+      publishState();
+    }
+  }
+  return snapshot();
+}
+
+async function stopRemoteConnection(reason = 'Remote connection stopped locally.') {
+  if (openAiMcpRuntimeStatus !== 'disconnected' || openAiMcpRuntimeProcess || openAiMcpRuntimeStartPromise || openAiMcpRuntimeStopPromise) {
+    await stopOpenAiMcpTunnel(reason);
+  }
+  if (tunnelListener || tunnelStartPromise || tunnelStopPromise || permissionMode === 'no-ask' || fullComputerAccess) {
+    await stopTunnel(reason);
+  }
+  return snapshot();
+}
+
 async function startTunnel() {
   if (finishingQuit) throw new Error('Arena Local is closing.');
   if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before starting the remote link.');
   if (combinedAccessUnlockStarting || combinedAccessUnlockChallenge) throw new Error('Finish or cancel the local combined-mode unlock before starting the remote link.');
   if (tunnelStopPromise) await tunnelStopPromise;
+  if (openAiMcpRuntimeStopPromise) await openAiMcpRuntimeStopPromise;
+  if (hasOpenAiMcpRuntimeConnection()) {
+    throw new Error('Stop OpenAI Secure MCP Tunnel before starting an ngrok, Pinggy.io, or Cloudflare remote connection.');
+  }
   if (tunnelListener) return snapshot();
   if (tunnelStartPromise) {
     await tunnelStartPromise;
@@ -844,7 +1262,7 @@ async function launchCppBetaWindow() {
   if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('The native C++ beta is currently available on Windows x64 only.');
   if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The Electron window is not available to return to.');
   if (cppBetaProcess && !cppBetaProcess.killed) return { started: true, alreadyRunning: true };
-  if (tunnelListener || tunnelStartPromise || tunnelStopPromise) throw new Error('Stop the remote connection before opening the limited C++ beta.');
+  if (hasActiveRemoteConnection()) throw new Error('Stop the remote connection before opening the limited C++ beta.');
   assertNoActiveRemoteTasks('opening the limited C++ beta');
 
   const executable = await findCppBetaExecutable();
@@ -896,7 +1314,7 @@ function registerIpcHandlers() {
     const needsFirstSetupConsent = (requestedDefaults.fullComputerAccessDefault || requestedDefaults.noAskModeDefault)
       && dangerousModeDefaultsConsentVersion !== DANGEROUS_MODE_DEFAULTS_CONSENT_VERSION;
     const requestedDefaultsChanged = JSON.stringify(requestedDefaults) !== JSON.stringify(dangerousModeDefaults);
-    if (requestedDefaultsChanged && (tunnelListener || tunnelStartPromise || tunnelStopPromise
+    if (requestedDefaultsChanged && (hasActiveRemoteConnection()
       || [...(api?.getTasks() || [])].some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status)))) {
       throw new Error('Stop the remote connection and finish all active requests before changing dangerous-mode defaults.');
     }
@@ -1234,7 +1652,7 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('arena:save-ngrok-token', async (event, token) => {
     assertTrustedUiEvent(event);
-    if (tunnelListener || tunnelStartPromise || tunnelStopPromise) throw new Error('Stop the remote connection before changing ngrok credentials.');
+    if (hasActiveRemoteConnection()) throw new Error('Stop the remote connection before changing ngrok credentials.');
     if (typeof token !== 'string' || token.trim().length < 8 || token.trim().length > 300) throw new Error('Enter a valid ngrok authtoken.');
     ngrokAuthtoken = token.trim();
     savedEncryptedNgrokToken = '';
@@ -1246,7 +1664,7 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('arena:save-tunnel-settings', async (event, input) => {
     assertTrustedUiEvent(event);
-    if (tunnelListener || tunnelStartPromise || tunnelStopPromise) {
+    if (hasActiveRemoteConnection()) {
       throw new Error('Stop the remote connection before changing tunnel settings.');
     }
     const nextSettings = normalizeTunnelSettings(input);
@@ -1263,9 +1681,79 @@ function registerIpcHandlers() {
     publishState();
     return snapshot();
   });
+  ipcMain.handle('arena:save-openai-mcp-settings', async (event, input) => {
+    assertTrustedUiEvent(event);
+    if (hasActiveRemoteConnection()) throw new Error('Stop the remote connection before changing OpenAI Secure MCP Tunnel settings.');
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('OpenAI MCP settings must be an object.');
+    const unexpected = Object.keys(input).find((key) => !['tunnelId', 'runtimeApiKey'].includes(key));
+    if (unexpected) throw new Error(`Unknown OpenAI MCP setting: ${unexpected}`);
+    if (typeof input.tunnelId !== 'string') throw new Error('Enter the OpenAI tunnel ID.');
+    const nextSettings = normalizeOpenAiMcpSettings({ tunnelId: input.tunnelId });
+    let nextApiKey = openAiRuntimeApiKey;
+    let replaceApiKey = false;
+    if (input.runtimeApiKey !== undefined) {
+      if (typeof input.runtimeApiKey !== 'string') throw new Error('The OpenAI runtime API key must be text.');
+      if (input.runtimeApiKey.trim()) {
+        nextApiKey = validateOpenAiRuntimeApiKey(input.runtimeApiKey);
+        replaceApiKey = true;
+      }
+    }
+    const previous = {
+      tunnelId: openAiMcpTunnelId,
+      apiKey: openAiRuntimeApiKey,
+      encryptedApiKey: savedEncryptedOpenAiRuntimeApiKey,
+    };
+    openAiMcpTunnelId = nextSettings.tunnelId;
+    if (replaceApiKey) {
+      openAiRuntimeApiKey = nextApiKey;
+      savedEncryptedOpenAiRuntimeApiKey = '';
+    }
+    try {
+      await savePreferences();
+    } catch (error) {
+      openAiMcpTunnelId = previous.tunnelId;
+      openAiRuntimeApiKey = previous.apiKey;
+      savedEncryptedOpenAiRuntimeApiKey = previous.encryptedApiKey;
+      throw error;
+    }
+    publishState();
+    return snapshot();
+  });
+  ipcMain.handle('arena:forget-openai-runtime-key', async (event) => {
+    assertTrustedUiEvent(event);
+    if (openAiMcpRuntimeStatus !== 'disconnected' || openAiMcpRuntimeProcess || openAiMcpRuntimeStartPromise || openAiMcpRuntimeStopPromise) {
+      await stopOpenAiMcpTunnel('The OpenAI runtime API key was removed locally.');
+    }
+    const previous = { apiKey: openAiRuntimeApiKey, encryptedApiKey: savedEncryptedOpenAiRuntimeApiKey };
+    openAiRuntimeApiKey = '';
+    savedEncryptedOpenAiRuntimeApiKey = '';
+    try { await savePreferences(); }
+    catch (error) {
+      openAiRuntimeApiKey = previous.apiKey;
+      savedEncryptedOpenAiRuntimeApiKey = previous.encryptedApiKey;
+      throw error;
+    }
+    publishState();
+    return { forgotten: true };
+  });
+  ipcMain.handle('arena:start-openai-mcp-tunnel', (event) => {
+    assertTrustedUiEvent(event);
+    return startOpenAiMcpTunnel();
+  });
+  ipcMain.handle('arena:stop-openai-mcp-tunnel', (event) => {
+    assertTrustedUiEvent(event);
+    return stopOpenAiMcpTunnel();
+  });
+  ipcMain.handle('arena:copy-openai-mcp-connector-url', (event) => {
+    assertTrustedUiEvent(event);
+    const connectorUrl = openAiMcpConnectorUrl(openAiMcpTunnelId);
+    if (!connectorUrl) throw new Error('Save a valid OpenAI tunnel ID before copying the connector URL.');
+    clipboard.writeText(connectorUrl);
+    return { copied: true };
+  });
   ipcMain.handle('arena:forget-ngrok-token', async (event) => {
     assertTrustedUiEvent(event);
-    if (tunnelListener || tunnelStartPromise || tunnelStopPromise || permissionMode === 'no-ask' || fullComputerAccess) await stopTunnel('ngrok credentials were removed.');
+    if (hasActiveRemoteConnection() || permissionMode === 'no-ask' || fullComputerAccess) await stopRemoteConnection('ngrok credentials were removed.');
     ngrokAuthtoken = '';
     savedEncryptedNgrokToken = '';
     await savePreferences();
@@ -1283,7 +1771,7 @@ function registerIpcHandlers() {
   ipcMain.handle('arena:set-control-paused', async (event, paused) => {
     assertTrustedUiEvent(event);
     if (typeof paused !== 'boolean') throw new Error('Remote control pause state must be a boolean.');
-    if (!tunnelListener || tunnelStartPromise || tunnelStopPromise) {
+    if (!hasActiveRemoteConnection()) {
       throw new Error('Pause or resume control only while the remote link is active.');
     }
     const wasPaused = api?.isControlPaused() === true;
@@ -1304,7 +1792,7 @@ function registerIpcHandlers() {
         noLink: true,
       });
       if (confirmation.response !== 1) return snapshot();
-      if (!tunnelListener || tunnelStartPromise || tunnelStopPromise || api?.isControlPaused() !== wasPaused) return snapshot();
+      if (!hasActiveRemoteConnection() || api?.isControlPaused() !== wasPaused) return snapshot();
     }
 
     if (!api) throw new Error('The local control API is still starting.');
@@ -1399,7 +1887,7 @@ function registerIpcHandlers() {
     if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before changing file scope.');
     if (typeof enabled !== 'boolean') throw new Error('Full-computer access must be enabled or disabled.');
     if (enabled === fullComputerAccess) return snapshot();
-    if (tunnelListener || tunnelStartPromise || tunnelStopPromise) {
+    if (hasActiveRemoteConnection()) {
       throw new Error('Stop the remote connection before changing file-access scope. This takes effect on the next connection.');
     }
     const active = api?.getTasks().some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
@@ -1410,7 +1898,7 @@ function registerIpcHandlers() {
     if (enabled) {
       if (!(await confirmFullComputerAccess())) return snapshot();
       const activeAfterWarning = api?.getTasks().some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
-      if (tunnelListener || tunnelStartPromise || tunnelStopPromise || activeAfterWarning || permissionMode === 'no-ask') {
+      if (hasActiveRemoteConnection() || activeAfterWarning || permissionMode === 'no-ask') {
         throw new Error('The local access state changed while the warning was open. Full-computer access was not enabled.');
       }
     }
@@ -1455,7 +1943,7 @@ function registerIpcHandlers() {
       combinedAccessUnlockChallenge = null;
       throw new Error('The safety unlock expired. Start the full warning sequence again.');
     }
-    const connectionActive = Boolean(tunnelListener || tunnelStartPromise || tunnelStopPromise);
+    const connectionActive = hasActiveRemoteConnection();
     const activeTasks = [...(api?.getTasks() || [])].some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
     const permissionModeUnchanged = permissionMode === challenge.permissionMode && permissionMode !== 'no-ask';
     const scopeUnchanged = fullComputerAccess && permissionModeUnchanged
@@ -1478,7 +1966,7 @@ function registerIpcHandlers() {
     });
     const stillValid = combinedAccessUnlockChallenge === challenge
       && process.hrtime.bigint() <= challenge.expiresAt
-      && !tunnelListener && !tunnelStartPromise && !tunnelStopPromise
+      && !hasActiveRemoteConnection()
       && ![...(api?.getTasks() || [])].some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status))
       && fullComputerAccess && permissionMode === challenge.permissionMode && permissionMode !== 'no-ask'
       && workspaceRoot === challenge.workspaceRoot && pairingToken === challenge.pairingToken;
@@ -1531,7 +2019,7 @@ function registerIpcHandlers() {
   ipcMain.handle('arena:choose-workspace', async (event) => {
     assertTrustedUiEvent(event);
     if (dangerousDefaultsSetupStarting) throw new Error('Finish or cancel the dangerous-default warning sequence before changing workspace settings.');
-    if (tunnelListener || tunnelStartPromise || tunnelStopPromise) throw new Error('Stop the remote connection before changing the local workspace.');
+    if (hasActiveRemoteConnection()) throw new Error('Stop the remote connection before changing the local workspace.');
     const active = api?.getTasks().some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
     if (active) throw new Error('Wait for active requests to finish before changing the local workspace.');
     const result = await dialog.showOpenDialog(mainWindow, {
@@ -1762,6 +2250,7 @@ async function initialize() {
     onState: onRobloxMcpState,
   });
   await startLocalApi();
+  await startLocalMcpServer();
   registerIpcHandlers();
   createWindow();
 }
@@ -1770,8 +2259,10 @@ async function cleanup() {
   cppBetaProcess?.kill();
   cppBetaProcess = null;
   await stopTunnel('The Arena Local app is closing.');
+  await stopOpenAiMcpTunnel('The Arena Local app is closing.');
   api?.cancelPendingRobloxTasks('The Arena Local app is closing.');
   await robloxMcp?.disconnect();
+  await stopLocalMcpServer();
   if (api?.server?.listening) {
     await new Promise((resolve) => api.server.close(() => resolve()));
   }

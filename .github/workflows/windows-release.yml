@@ -66,6 +66,9 @@ jobs:
       - name: Build native C++ beta
         run: npm run build:cpp:win
 
+      - name: Prepare and verify the pinned OpenAI tunnel-client runtime
+        run: npm run prepare:openai-runtime
+
       - name: Build Windows x64 installer
         run: npm run dist -- --win nsis --x64 --publish never
 
@@ -78,6 +81,47 @@ jobs:
             throw "Expected installer '$installer' was not produced."
           }
           Write-Host "Built $installer"
+
+      - name: Verify pinned OpenAI runtime was packaged with a matching executable hash
+        shell: pwsh
+        run: |
+          $runtimeDirectory = 'release/win-unpacked/resources/openai-tunnel-runtime'
+          $manifestPath = Join-Path $runtimeDirectory 'runtime-bundle.json'
+          $executablePath = Join-Path $runtimeDirectory 'tunnel-client-runtime.exe'
+          if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf) -or -not (Test-Path -LiteralPath $executablePath -PathType Leaf)) {
+            throw "The pinned OpenAI runtime bundle is missing from packaged resources at '$runtimeDirectory'."
+          }
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+          if ($manifest.provider -ne 'openai' -or $manifest.repository -ne 'openai/tunnel-client' -or $manifest.version -ne 'v0.0.21' -or $manifest.flavor -ne 'runtime' -or $manifest.target -ne 'win32-x64') {
+            throw "Unexpected OpenAI runtime bundle identity: $($manifest | ConvertTo-Json -Compress)"
+          }
+          $requiredFiles = @(
+            'LICENSE',
+            'NOTICE',
+            'tunnel-client-runtime-v0.0.21-windows-amd64-licenses.txt',
+            'tunnel-client-runtime-v0.0.21-windows-amd64.spdx.json'
+          )
+          foreach ($fileName in $requiredFiles) {
+            $requiredPath = Join-Path $runtimeDirectory $fileName
+            if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
+              throw "Required OpenAI runtime license or SPDX file is missing: '$requiredPath'."
+            }
+          }
+          $actualExecutableHash = (Get-FileHash -LiteralPath $executablePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualExecutableHash -ne $manifest.executableSha256) {
+            throw "Packaged OpenAI tunnel-client executable hash does not match runtime-bundle.json."
+          }
+          $versionOutput = [string](& $executablePath --version)
+          $versionExitCode = $LASTEXITCODE
+          if ($versionExitCode -ne 0 -or $versionOutput -notmatch 'flavor=runtime') {
+            throw "Packaged OpenAI runtime version smoke test failed: $versionOutput"
+          }
+          $helpOutput = & $executablePath run --help 2>&1
+          $helpExitCode = $LASTEXITCODE
+          if ($helpExitCode -ne 0) {
+            throw "Packaged OpenAI runtime run --help smoke test failed: $helpOutput"
+          }
+          Write-Host "Packaged verified OpenAI tunnel-client $($manifest.version) for $($manifest.target)."
 
       - name: Verify packaged C++ beta is beside Arena Local and can launch
         shell: pwsh

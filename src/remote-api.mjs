@@ -1034,10 +1034,60 @@ export function createRemoteApi({
     });
   });
 
+  function mcpTaskSnapshot(task) {
+    if (!task) return null;
+    const snapshot = {
+      taskId: task.taskId,
+      action: task.action,
+      status: task.status,
+      createdAt: task.createdAt,
+      updatedAt: task.updatedAt,
+    };
+    if (task.message) snapshot.message = task.message;
+    if (task.status === 'completed') snapshot.result = task.result;
+    if (task.error) snapshot.error = task.error;
+    return snapshot;
+  }
+
+  async function executeMcpAction(action, args = {}, { signal } = {}) {
+    if (signal?.aborted) throw new HttpError(499, 'MCP request was cancelled before Arena Local created the task.');
+    const requestBody = { requestId: `mcp:${crypto.randomUUID()}`, action, args };
+    const requestBytes = Buffer.byteLength(JSON.stringify(requestBody), 'utf8');
+    if (requestBytes > MAX_UPLOAD_BODY_BYTES) throw new HttpError(413, 'MCP request is too large. Uploads are limited to 50 MB; other action requests use the REST bridge limits.');
+    const request = validateTaskBody(requestBody, requestBytes);
+    const expectedControlEpoch = controlEpoch;
+    assertControlActive(expectedControlEpoch);
+    consumeRateLimit();
+    const task = await createTask(request, expectedControlEpoch);
+    return mcpTaskSnapshot(task);
+  }
+
+  function getMcpTaskStatus(taskId) {
+    assertControlActive(controlEpoch);
+    consumeRateLimit();
+    if (typeof taskId !== 'string' || !/^[a-f0-9-]{36}$/i.test(taskId)) throw new HttpError(400, 'taskId must be a valid Arena Local task ID.');
+    trimTasks();
+    const task = tasks.get(taskId);
+    if (!task) throw new HttpError(404, 'Task not found or expired.');
+    return mcpTaskSnapshot(task);
+  }
+
+  async function getMcpRobloxTools() {
+    const expectedControlEpoch = controlEpoch;
+    assertControlActive(expectedControlEpoch);
+    consumeRateLimit();
+    const tools = await refreshRobloxTools();
+    assertControlActive(expectedControlEpoch);
+    return tools.map(publicRobloxTool);
+  }
+
   return {
     server,
     getTasks: getDesktopTasks,
     approveTask,
+    executeMcpAction,
+    getMcpTaskStatus,
+    getMcpRobloxTools,
     cancelPendingChanges,
     cancelPendingRobloxTasks,
     cancelPendingGitTasks,

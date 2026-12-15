@@ -1,8 +1,8 @@
 {
   "name": "arena-local-desktop",
-  "version": "0.1.28",
+  "version": "0.1.29",
   "private": true,
-  "description": "A permissioned desktop bridge for Arena Bash requests, scoped files, optional public web search and scraping, a local Git and GitHub workbench, and Roblox Studio MCP.",
+  "description": "A permissioned desktop bridge for Arena Bash and ChatGPT MCP requests, scoped files, optional public web search and scraping, a local Git and GitHub workbench, and Roblox Studio MCP.",
   "type": "module",
   "main": "desktop/main.mjs",
   "engines": {
@@ -11,13 +11,17 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
+    "prepare:openai-runtime": "node scripts/prepare-openai-tunnel-runtime.mjs",
     "build:cpp:win": "powershell -NoProfile -ExecutionPolicy Bypass -File native/windows/build.ps1",
-    "dist": "electron-builder",
-    "dist:win": "npm run build:cpp:win && electron-builder --win nsis --x64 --publish never"
+    "dist": "npm run prepare:openai-runtime && electron-builder",
+    "dist:win": "npm run build:cpp:win && npm run prepare:openai-runtime && electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
-    "@ngrok/ngrok": "^1.8.1"
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@ngrok/ngrok": "^1.8.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "electron": "^45.5.0",
@@ -54,6 +58,15 @@
       "package.json"
     ],
     "asar": true,
+    "extraResources": [
+      {
+        "from": "build/openai-tunnel-runtime",
+        "to": "openai-tunnel-runtime",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
     "asarUnpack": [
       "node_modules/@ngrok/ngrok/**/*"
     ],

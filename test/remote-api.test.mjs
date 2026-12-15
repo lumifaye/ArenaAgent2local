@@ -1504,3 +1504,42 @@ test('Roblox Studio disconnection cancels pending approvals and clears exact-ses
   });
   assert.equal((await afterReconnect.json()).status, 'awaiting_approval', 'reconnecting does not restore a previous exact-session approval');
 });
+
+test('MCP task-status polling uses the existing per-minute request limit', async (t) => {
+  const fixture = await makeFixture(t);
+  for (let index = 0; index < 240; index += 1) {
+    assert.throws(() => fixture.api.getMcpTaskStatus('invalid'), /taskId must be a valid Arena Local task ID/i);
+  }
+  assert.throws(() => fixture.api.getMcpTaskStatus('invalid'), /rate limit reached/i);
+});
+
+test('MCP actions reuse Arena task validation, approval, task status, and pause gates', async (t) => {
+  const fixture = await makeFixture(t);
+  const aborted = new AbortController();
+  aborted.abort();
+  await assert.rejects(
+    fixture.api.executeMcpAction('read_file', { path: 'README.md' }, { signal: aborted.signal }),
+    /cancelled before Arena Local created the task/i,
+  );
+  assert.equal(fixture.api.getTasks().length, 0);
+
+  const pending = await fixture.api.executeMcpAction('write_file', {
+    path: 'mcp-approved.txt',
+    content: 'Created after local MCP approval.',
+  });
+  assert.equal(pending.status, 'awaiting_approval');
+  assert.equal(fixture.api.getMcpTaskStatus(pending.taskId).status, 'awaiting_approval');
+  assert.equal(await fs.access(path.join(fixture.workspaceRoot, 'mcp-approved.txt')).then(() => true, () => false), false);
+
+  await fixture.api.approveTask(pending.taskId, 'approve');
+  const completed = await waitForTask(fixture, pending.taskId, (task) => task.status === 'completed');
+  assert.equal(completed.action, 'write_file');
+  assert.equal(await fs.readFile(path.join(fixture.workspaceRoot, 'mcp-approved.txt'), 'utf8'), 'Created after local MCP approval.');
+  assert.equal(fixture.api.getMcpTaskStatus(pending.taskId).status, 'completed');
+
+  fixture.api.setControlPaused(true);
+  await assert.rejects(fixture.api.executeMcpAction('read_file', { path: 'README.md' }), /paused on this computer/i);
+  assert.throws(() => fixture.api.getMcpTaskStatus(pending.taskId), /paused on this computer/i);
+  fixture.api.setControlPaused(false);
+  assert.equal(fixture.api.getMcpTaskStatus(pending.taskId).status, 'completed');
+});

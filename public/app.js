@@ -28,6 +28,7 @@ let settingsSaving = false;
 let tunnelProviderDraft = null;
 let ngrokUrlModeDraft = null;
 let ngrokDomainDraft = null;
+let openAiMcpTunnelIdDraft = null;
 
 const $ = (selector) => document.querySelector(selector);
 const APPEARANCE_THEMES = new Set(['arena', 'violet', 'forest', 'amber', 'high-contrast']);
@@ -49,6 +50,18 @@ const els = {
   pinggyProviderSettings: $('#pinggyProviderSettings'),
   cloudflareProviderSettings: $('#cloudflareProviderSettings'),
   saveTunnelSettingsBtn: $('#saveTunnelSettingsBtn'),
+  openAiMcpStatusTag: $('#openAiMcpStatusTag'),
+  openAiMcpTunnelId: $('#openAiMcpTunnelId'),
+  openAiMcpRuntimeApiKey: $('#openAiMcpRuntimeApiKey'),
+  saveOpenAiMcpSettingsBtn: $('#saveOpenAiMcpSettingsBtn'),
+  forgetOpenAiRuntimeKeyBtn: $('#forgetOpenAiRuntimeKeyBtn'),
+  openAiMcpConnectorUrl: $('#openAiMcpConnectorUrl'),
+  copyOpenAiMcpUrlBtn: $('#copyOpenAiMcpUrlBtn'),
+  openAiMcpRuntimeStatus: $('#openAiMcpRuntimeStatus'),
+  openAiMcpRuntimeError: $('#openAiMcpRuntimeError'),
+  startOpenAiMcpTunnelBtn: $('#startOpenAiMcpTunnelBtn'),
+  pauseOpenAiMcpControlBtn: $('#pauseOpenAiMcpControlBtn'),
+  stopOpenAiMcpTunnelBtn: $('#stopOpenAiMcpTunnelBtn'),
   liveConnection: $('#liveConnection'),
   connectionProviderLabel: $('#connectionProviderLabel'),
   connectionLiveTag: $('#connectionLiveTag'),
@@ -554,7 +567,9 @@ function applyAppearancePreferences(preferences = {}) {
 
 function syncSettingsForm(state) {
   const supported = state?.cppBetaSupported === true;
-  const remoteConnected = Boolean(state?.tunnelActive || state?.tunnelStarting || state?.tunnelStopping);
+  const openAiRuntime = state?.openAiMcp || {};
+  const remoteConnected = Boolean(state?.tunnelActive || state?.tunnelStarting || state?.tunnelStopping
+    || openAiRuntime.active || openAiRuntime.starting || openAiRuntime.stopping);
   const activeRequests = (state?.tasks || []).some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status));
   els.launchCppBetaBtn.disabled = !supported || remoteConnected || activeRequests;
   els.cppBetaStatus.textContent = !supported
@@ -681,6 +696,7 @@ function applyState(state) {
     || localWorkspaceRoot !== combinedUnlockWorkspaceRoot
     || state.pairingTokenHint !== combinedUnlockPairingHint
     || state.tunnelActive || state.tunnelStarting || state.tunnelStopping
+    || state.openAiMcp?.active || state.openAiMcp?.starting || state.openAiMcp?.stopping
     || (state.tasks || []).some((task) => ['running', 'preparing', 'awaiting_approval'].includes(task.status))
   )) {
     void cancelCombinedUnlock();
@@ -704,6 +720,7 @@ function applyState(state) {
   els.permissionMode.value = state.permissionMode || 'ask';
   updatePermissionCopy();
   updateConnectionPanel();
+  updateOpenAiMcpPanel();
   updateRobloxMcpPanel();
   updateWebToolsPanel();
   updateGitIntegrationPanel();
@@ -734,12 +751,90 @@ function applyState(state) {
   if (wasLive && !state.tunnelActive) showToast('Remote connection stopped. The public URL is no longer active.');
 }
 
-function updateConnectionPanel() {
-  const live = Boolean(appState?.tunnelActive && appState?.tunnelUrl);
-  const controlPaused = live && Boolean(appState?.controlPaused);
-  const starting = Boolean(appState?.tunnelStarting);
-  const stopping = Boolean(appState?.tunnelStopping);
+function updateOpenAiMcpPanel() {
+  const mcp = appState?.openAiMcp || {};
+  const status = typeof mcp.status === 'string' ? mcp.status : 'disconnected';
+  const active = mcp.active === true && status === 'connected';
+  const starting = mcp.starting === true || status === 'starting';
+  const stopping = mcp.stopping === true || status === 'stopping';
   const busy = starting || stopping;
+  const restConnectionBusy = Boolean(appState?.tunnelActive || appState?.tunnelStarting || appState?.tunnelStopping);
+  const connectionBusy = busy || restConnectionBusy || active;
+  const savedTunnelId = typeof mcp.tunnelId === 'string' ? mcp.tunnelId : '';
+  const tunnelId = openAiMcpTunnelIdDraft ?? savedTunnelId;
+  const tunnelIdValid = /^tunnel_(?:[a-z0-9]{4}_)?[a-z0-9]{32}$/.test(tunnelId);
+  const settingsMatch = tunnelId === savedTunnelId;
+  const apiKeyConfigured = mcp.runtimeApiKeyConfigured === true;
+  const apiKeyUsable = mcp.runtimeApiKeyUsable === true;
+  const keyDraftPending = Boolean(els.openAiMcpRuntimeApiKey.value.trim());
+  const connectorUrl = typeof mcp.connectorUrl === 'string' ? mcp.connectorUrl : '';
+  const stateLabels = { connected: 'CONNECTED', starting: 'CONNECTING…', stopping: 'STOPPING…', error: 'ERROR', disconnected: 'NOT CONNECTED' };
+  els.openAiMcpStatusTag.textContent = stateLabels[status] || 'NOT CONNECTED';
+  els.openAiMcpStatusTag.dataset.state = status;
+  if (document.activeElement !== els.openAiMcpTunnelId) els.openAiMcpTunnelId.value = tunnelId;
+  els.openAiMcpTunnelId.disabled = connectionBusy;
+  els.openAiMcpRuntimeApiKey.disabled = connectionBusy;
+  els.openAiMcpRuntimeApiKey.placeholder = apiKeyConfigured
+    ? apiKeyUsable ? 'Saved runtime key — leave blank to keep' : 'Re-enter the saved runtime key'
+    : 'Paste a runtime API key';
+  els.saveOpenAiMcpSettingsBtn.disabled = connectionBusy;
+  els.forgetOpenAiRuntimeKeyBtn.hidden = !apiKeyConfigured;
+  els.forgetOpenAiRuntimeKeyBtn.disabled = busy || restConnectionBusy;
+  els.openAiMcpConnectorUrl.textContent = connectorUrl || '—';
+  els.openAiMcpConnectorUrl.title = connectorUrl;
+  els.copyOpenAiMcpUrlBtn.disabled = !connectorUrl || !settingsMatch;
+  els.startOpenAiMcpTunnelBtn.hidden = active || starting || stopping;
+  els.startOpenAiMcpTunnelBtn.disabled = !tunnelIdValid || !settingsMatch || !apiKeyUsable || keyDraftPending || busy || restConnectionBusy;
+  els.startOpenAiMcpTunnelBtn.setAttribute('aria-busy', String(starting));
+  els.startOpenAiMcpTunnelBtn.classList.toggle('full-access', Boolean(appState?.fullComputerAccess));
+  els.stopOpenAiMcpTunnelBtn.hidden = !(active || starting || stopping || status === 'error');
+  els.stopOpenAiMcpTunnelBtn.disabled = stopping;
+  els.stopOpenAiMcpTunnelBtn.textContent = status === 'error' ? 'Clear runtime status' : 'Stop tunnel';
+  els.pauseOpenAiMcpControlBtn.hidden = !active;
+  els.pauseOpenAiMcpControlBtn.disabled = !active || controlPauseBusy;
+  const paused = active && appState?.controlPaused === true;
+  els.pauseOpenAiMcpControlBtn.textContent = paused ? 'Resume control' : 'Pause control';
+  els.pauseOpenAiMcpControlBtn.setAttribute('aria-pressed', String(paused));
+  els.pauseOpenAiMcpControlBtn.setAttribute('aria-label', paused ? 'Resume OpenAI MCP control' : 'Pause OpenAI MCP control');
+  els.openAiMcpRuntimeError.textContent = mcp.error || '';
+  els.openAiMcpRuntimeError.hidden = !mcp.error;
+  if (active) {
+    els.openAiMcpRuntimeStatus.textContent = paused
+      ? `OpenAI tunnel-client ${mcp.runtimeVersion || ''} is connected; local MCP actions are paused.`
+      : `OpenAI tunnel-client ${mcp.runtimeVersion || ''} is connected and ready.`;
+  } else if (starting) {
+    els.openAiMcpRuntimeStatus.textContent = 'Starting the verified runtime and waiting for its local readiness check…';
+  } else if (stopping) {
+    els.openAiMcpRuntimeStatus.textContent = 'Stopping the local runtime and closing the OpenAI connection…';
+  } else if (status === 'error') {
+    els.openAiMcpRuntimeStatus.textContent = 'The OpenAI Secure MCP Tunnel runtime stopped or failed to start.';
+  } else if (!savedTunnelId) {
+    els.openAiMcpRuntimeStatus.textContent = 'Enter an OpenAI Tunnel ID and runtime API key to set up this MCP connection.';
+  } else if (apiKeyConfigured && !apiKeyUsable) {
+    els.openAiMcpRuntimeStatus.textContent = 'The encrypted runtime key is unavailable on this device; re-enter it to connect.';
+  } else if (apiKeyConfigured && mcp.runtimeApiKeyPersistent) {
+    els.openAiMcpRuntimeStatus.textContent = 'Runtime key saved with this computer’s OS secure storage. The runtime is stopped.';
+  } else if (apiKeyConfigured) {
+    els.openAiMcpRuntimeStatus.textContent = 'Runtime key is available for this app session only. The runtime is stopped.';
+  } else {
+    els.openAiMcpRuntimeStatus.textContent = 'Save a runtime API key with Tunnels Read + Use permissions. Do not use an admin key.';
+  }
+}
+
+function updateConnectionPanel() {
+  const openAiMcp = appState?.openAiMcp || {};
+  const live = Boolean(appState?.tunnelActive && appState?.tunnelUrl);
+  const openAiLive = openAiMcp.active === true && openAiMcp.status === 'connected';
+  const remoteLive = live || openAiLive;
+  const controlPaused = remoteLive && Boolean(appState?.controlPaused);
+  const restStarting = Boolean(appState?.tunnelStarting);
+  const restStopping = Boolean(appState?.tunnelStopping);
+  const openAiStarting = openAiMcp.starting === true || openAiMcp.status === 'starting';
+  const openAiStopping = openAiMcp.stopping === true || openAiMcp.status === 'stopping';
+  const starting = restStarting || openAiStarting;
+  const stopping = restStopping || openAiStopping;
+  const busy = starting || stopping;
+  const remoteBusy = busy || remoteLive;
   const savedTunnelProvider = Object.hasOwn(TUNNEL_PROVIDER_LABELS, appState?.tunnelProvider) ? appState.tunnelProvider : 'ngrok';
   const tunnelProvider = tunnelProviderDraft || savedTunnelProvider;
   const ngrokTokenConfigured = Boolean(appState?.ngrokTokenConfigured);
@@ -751,53 +846,57 @@ function updateConnectionPanel() {
   const connectionSettingsDirty = tunnelProvider !== savedTunnelProvider
     || ngrokUrlMode !== savedNgrokUrlSettings.mode
     || ngrokDomain !== savedNgrokUrlSettings.domain;
-  const quickConnectionState = starting ? 'connecting' : stopping ? 'stopping' : controlPaused ? 'paused' : live ? 'live' : 'disconnected';
-  const quickConnectionLabels = { connecting: 'CONNECTING…', stopping: 'STOPPING…', paused: 'PAUSED', live: 'LIVE', disconnected: 'OFFLINE' };
-  const quickLinkActive = live && !stopping;
+  const quickConnectionState = starting ? 'connecting' : stopping ? 'stopping' : controlPaused ? 'paused' : openAiLive ? 'mcp' : live ? 'live' : 'disconnected';
+  const quickConnectionLabels = { connecting: 'CONNECTING…', stopping: 'STOPPING…', paused: 'PAUSED', live: 'LIVE', mcp: 'MCP LIVE', disconnected: 'OFFLINE' };
+  const quickLinkActive = remoteLive && !stopping;
   els.chatFocusConnectionStatus.textContent = quickConnectionLabels[quickConnectionState];
   els.chatFocusConnectionStatus.dataset.state = quickConnectionState;
-  els.chatFocusStartTunnelBtn.hidden = live || busy;
-  els.chatFocusStartTunnelBtn.disabled = !configured || busy || live || connectionSettingsDirty;
+  els.chatFocusStartTunnelBtn.hidden = remoteLive || busy;
+  els.chatFocusStartTunnelBtn.disabled = !configured || busy || remoteLive || connectionSettingsDirty;
   els.chatFocusStartTunnelBtn.title = connectionSettingsDirty
     ? 'Save connection settings before starting the link.'
-    : configured
-      ? `Start the authenticated HTTPS link through ${tunnelProviderLabel(tunnelProvider)}.`
-      : 'Add an ngrok authtoken in the full connection panel first.';
+    : openAiLive
+      ? 'Stop OpenAI Secure MCP Tunnel before starting a REST bridge link.'
+      : configured
+        ? `Start the authenticated HTTPS link through ${tunnelProviderLabel(tunnelProvider)}.`
+        : 'Add an ngrok authtoken in the full connection panel first.';
   els.chatFocusCancelTunnelBtn.hidden = !starting || stopping;
   els.chatFocusCancelTunnelBtn.disabled = stopping;
-  els.chatFocusCopyPromptBtn.hidden = !quickLinkActive;
-  els.chatFocusCopyUrlBtn.hidden = !quickLinkActive;
+  els.chatFocusCopyPromptBtn.hidden = !live;
+  els.chatFocusCopyUrlBtn.hidden = !live;
   els.chatFocusPauseControlBtn.hidden = !quickLinkActive;
   els.chatFocusPauseControlBtn.disabled = !quickLinkActive || busy || controlPauseBusy;
   els.chatFocusPauseControlBtn.textContent = controlPaused ? 'Resume control' : 'Pause control';
   els.chatFocusPauseControlBtn.setAttribute('aria-label', controlPaused ? 'Resume remote control' : 'Pause remote control');
   els.chatFocusPauseControlBtn.setAttribute('aria-pressed', String(controlPaused));
-  els.chatFocusRotatePairingKeyBtn.hidden = !quickLinkActive;
+  els.chatFocusRotatePairingKeyBtn.hidden = !live;
   els.chatFocusRotatePairingKeyBtn.disabled = busy;
   els.chatFocusStopTunnelBtn.hidden = !quickLinkActive;
   els.chatFocusStopTunnelBtn.disabled = busy;
-  els.chatFocusChooseWorkspaceBtn.disabled = live || busy || activeRemoteTaskExists();
+  els.chatFocusChooseWorkspaceBtn.disabled = remoteLive || busy || activeRemoteTaskExists();
   els.chatFocusConnectionNote.textContent = starting
-    ? 'Opening the link. Cancel to stop this attempt.'
+    ? openAiStarting ? 'Starting OpenAI Secure MCP Tunnel. Cancel to stop the local runtime.' : 'Opening the link. Cancel to stop this attempt.'
     : stopping
-      ? 'Closing the remote link…'
+      ? 'Closing the remote connection…'
       : quickLinkActive
         ? controlPaused
           ? 'New remote requests are blocked until you resume control.'
-          : 'Pause blocks new requests; Stop revokes this link.'
+          : openAiLive ? 'OpenAI Secure MCP Tunnel is active. Pause or stop it here, or manage its connector below.' : 'Pause blocks new requests; Stop revokes this link.'
         : connectionSettingsDirty
           ? 'Save connection settings before starting the remote link.'
           : configured
             ? `Start the ${tunnelProviderLabel(tunnelProvider)} HTTPS link only when you need Arena to reach this computer.`
             : 'Add an ngrok authtoken in the full connection panel to start a remote link.';
-  els.connectionPill.classList.toggle('live', live && !controlPaused);
+  els.connectionPill.classList.toggle('live', remoteLive && !controlPaused);
   els.connectionPill.classList.toggle('paused', controlPaused);
-  els.connectionPill.classList.toggle('connecting', busy && !live);
-  els.connectionPill.classList.toggle('disconnected', !live && !busy);
-  els.connectionLabel.textContent = live ? controlPaused ? 'CONTROL PAUSED · LINK LIVE' : 'REMOTE LINK ACTIVE' : starting ? 'CONNECTING…' : stopping ? 'STOPPING…' : 'REMOTE LINK OFF';
-  els.navConnectionDot.classList.toggle('live', live && !controlPaused);
+  els.connectionPill.classList.toggle('connecting', busy && !remoteLive);
+  els.connectionPill.classList.toggle('disconnected', !remoteLive && !busy);
+  els.connectionLabel.textContent = openAiLive
+    ? controlPaused ? 'CONTROL PAUSED · OPENAI MCP' : 'OPENAI MCP TUNNEL ACTIVE'
+    : live ? controlPaused ? 'CONTROL PAUSED · LINK LIVE' : 'REMOTE LINK ACTIVE' : starting ? 'CONNECTING…' : stopping ? 'STOPPING…' : 'REMOTE LINK OFF';
+  els.navConnectionDot.classList.toggle('live', remoteLive && !controlPaused);
   els.navConnectionDot.classList.toggle('paused', controlPaused);
-  els.navConnectionDot.classList.toggle('connecting', busy && !live);
+  els.navConnectionDot.classList.toggle('connecting', busy && !remoteLive);
   els.liveConnection.classList.toggle('control-paused', controlPaused);
   els.connectionLiveTag.textContent = controlPaused ? 'PAUSED' : 'LIVE';
   els.connectionLiveTag.classList.toggle('paused', controlPaused);
@@ -806,31 +905,31 @@ function updateConnectionPanel() {
   els.pauseControlBtn.setAttribute('aria-label', controlPaused ? 'Resume remote control without changing the link or pairing key' : 'Pause remote control without changing the link or pairing key');
   els.pauseControlBtn.disabled = !live || busy || controlPauseBusy;
   els.pauseControlNotice.hidden = !controlPaused;
-  els.bridgeStepMark.textContent = live ? '02 / CONNECTED' : starting ? '02 / CONNECTING' : stopping ? '02 / STOPPING' : connectionSettingsDirty ? '01 / SAVE SETTINGS' : configured ? '02 / READY' : '01 / SET UP';
+  els.bridgeStepMark.textContent = live ? '02 / CONNECTED' : restStarting ? '02 / CONNECTING' : restStopping ? '02 / STOPPING' : connectionSettingsDirty ? '01 / SAVE SETTINGS' : configured ? '02 / READY' : '01 / SET UP';
   els.tunnelSetup.hidden = live;
   els.liveConnection.hidden = !live;
   if (document.activeElement !== els.tunnelProvider) els.tunnelProvider.value = tunnelProvider;
   els.ngrokProviderSettings.hidden = tunnelProvider !== 'ngrok';
   els.pinggyProviderSettings.hidden = tunnelProvider !== 'pinggy';
   els.cloudflareProviderSettings.hidden = tunnelProvider !== 'cloudflare';
-  els.tunnelProvider.disabled = busy || live;
-  els.saveTunnelSettingsBtn.disabled = busy || live;
+  els.tunnelProvider.disabled = remoteBusy;
+  els.saveTunnelSettingsBtn.disabled = remoteBusy;
   if (document.activeElement !== els.ngrokUrlMode) els.ngrokUrlMode.value = ngrokUrlMode;
   if (document.activeElement !== els.ngrokDomainInput) els.ngrokDomainInput.value = ngrokDomain;
   els.ngrokDomainField.hidden = els.ngrokUrlMode.value !== 'static';
-  els.ngrokUrlMode.disabled = busy || live || tunnelProvider !== 'ngrok';
-  els.ngrokDomainInput.disabled = busy || live || tunnelProvider !== 'ngrok';
+  els.ngrokUrlMode.disabled = remoteBusy || tunnelProvider !== 'ngrok';
+  els.ngrokDomainInput.disabled = remoteBusy || tunnelProvider !== 'ngrok';
   els.ngrokUrlNote.textContent = ngrokUrlMode === 'static'
     ? ngrokDomain
       ? `Static hostname selected: https://${ngrokDomain}. ngrok must recognize this domain for your account.`
       : 'Enter the static hostname assigned to your ngrok account.'
     : 'Rotating URLs are generated when you connect. Choose a static domain assigned to your ngrok account to reuse the same hostname.';
   els.connectionProviderLabel.textContent = `HTTPS through ${tunnelProviderLabel(tunnelProvider)} · authenticated task API only`;
-  els.startTunnelBtn.disabled = !configured || busy || live || connectionSettingsDirty;
-  els.startTunnelBtn.setAttribute('aria-busy', String(busy));
-  els.startTunnelLabel.textContent = starting
+  els.startTunnelBtn.disabled = !configured || remoteBusy || connectionSettingsDirty;
+  els.startTunnelBtn.setAttribute('aria-busy', String(restStarting));
+  els.startTunnelLabel.textContent = restStarting
     ? 'Opening secure link…'
-    : stopping
+    : restStopping
       ? 'Stopping…'
       : appState?.fullComputerAccess && appState?.permissionMode === 'no-ask'
         ? 'Start FULL PC + NO-ASK link'
@@ -838,12 +937,14 @@ function updateConnectionPanel() {
           ? 'Start EXTREMELY DANGEROUS link'
           : 'Start remote connection';
   els.startTunnelBtn.classList.toggle('full-access', Boolean(appState?.fullComputerAccess));
-  els.cancelTunnelBtn.hidden = !starting || stopping;
-  els.startNote.textContent = starting
+  els.cancelTunnelBtn.hidden = !restStarting || restStopping;
+  els.startNote.textContent = restStarting
     ? 'Creating the temporary HTTPS link. You can cancel the attempt.'
-    : stopping
+    : restStopping
       ? 'Closing the temporary link…'
-      : appState?.fullComputerAccess && appState?.permissionMode === 'no-ask'
+      : openAiLive || openAiStarting || openAiStopping
+        ? 'Stop OpenAI Secure MCP Tunnel before starting a REST bridge connection.'
+        : appState?.fullComputerAccess && appState?.permissionMode === 'no-ask'
         ? 'EXTREMELY DANGEROUS: full-computer access exposes files through explicit paths; writes/edits, uploads, folder creation, file copy/move/rename, Git commits, shell commands, and mutating Studio tools run without per-action approval. Session-only combined mode may require local confirmation.'
         : appState?.fullComputerAccess
           ? 'EXTREMELY DANGEROUS: this link can expose all files your OS account can access.'
@@ -856,10 +957,10 @@ function updateConnectionPanel() {
                 : !ngrokTokenConfigured
                 ? 'Add and save your ngrok authtoken to use this provider.'
                 : 'The public link is created only when you start it.';
-  els.chooseWorkspaceBtn.disabled = live || busy;
-  els.chooseWorkspaceBtn.title = live || busy ? 'Stop the remote connection before changing folders.' : 'Choose the local folder Arena may access.';
-  els.ngrokTokenInput.disabled = busy || live || tunnelProvider !== 'ngrok';
-  els.saveNgrokTokenBtn.disabled = busy || live || tunnelProvider !== 'ngrok';
+  els.chooseWorkspaceBtn.disabled = remoteBusy || activeRemoteTaskExists();
+  els.chooseWorkspaceBtn.title = remoteBusy || activeRemoteTaskExists() ? 'Stop the remote connection and finish active requests before changing folders.' : 'Choose the local folder Arena may access.';
+  els.ngrokTokenInput.disabled = remoteBusy || tunnelProvider !== 'ngrok';
+  els.saveNgrokTokenBtn.disabled = remoteBusy || tunnelProvider !== 'ngrok';
   els.tunnelUrl.textContent = appState?.tunnelUrl || '—';
   els.tunnelUrl.title = appState?.tunnelUrl || '';
   els.pairingHint.textContent = configured ? (appState?.pairingTokenHint || '••••••') : '••••••';
@@ -870,6 +971,7 @@ function updateConnectionPanel() {
       ? 'ngrok token stored with this computer’s secure storage'
       : 'ngrok token available for this session only';
   els.forgetNgrokTokenBtn.hidden = !ngrokTokenConfigured;
+  els.forgetNgrokTokenBtn.disabled = remoteBusy;
   els.ngrokTokenInput.placeholder = ngrokTokenConfigured ? 'Saved token — leave blank to keep' : 'Paste ngrok authtoken';
 }
 
@@ -1480,7 +1582,9 @@ async function pushGitBranch() {
 function updateScopePanel() {
   const fullComputerAccess = Boolean(appState?.fullComputerAccess);
   const localWorkspaceSelected = Boolean(appState?.localWorkspaceRoot ?? appState?.workspaceRoot);
-  const live = Boolean(appState?.tunnelActive || appState?.tunnelStarting || appState?.tunnelStopping);
+  const openAi = appState?.openAiMcp || {};
+  const live = Boolean(appState?.tunnelActive || appState?.tunnelStarting || appState?.tunnelStopping
+    || openAi.active || openAi.starting || openAi.stopping);
   const controlPaused = Boolean(appState?.controlPaused);
   const noAsk = els.permissionMode.value === 'no-ask';
   const noAskOption = els.permissionMode.querySelector('option[value="no-ask"]');
@@ -2037,7 +2141,8 @@ async function saveNgrokToken() {
   } catch (error) {
     showToast(error.message, true);
   } finally {
-    button.disabled = Boolean(appState?.tunnelStarting || appState?.tunnelStopping || appState?.tunnelActive);
+    button.disabled = Boolean(appState?.tunnelStarting || appState?.tunnelStopping || appState?.tunnelActive
+      || appState?.openAiMcp?.active || appState?.openAiMcp?.starting || appState?.openAiMcp?.stopping);
   }
 }
 
@@ -2067,7 +2172,81 @@ async function saveTunnelSettings() {
   } catch (error) {
     showToast(error.message || 'Could not save tunnel settings.', true);
   } finally {
-    button.disabled = Boolean(appState?.tunnelStarting || appState?.tunnelStopping || appState?.tunnelActive);
+    button.disabled = Boolean(appState?.tunnelStarting || appState?.tunnelStopping || appState?.tunnelActive
+      || appState?.openAiMcp?.active || appState?.openAiMcp?.starting || appState?.openAiMcp?.stopping);
+  }
+}
+
+async function saveOpenAiMcpSettings() {
+  const button = els.saveOpenAiMcpSettingsBtn;
+  button.disabled = true;
+  try {
+    const state = await window.arenaLocal.saveOpenAiMcpSettings({
+      tunnelId: (openAiMcpTunnelIdDraft ?? els.openAiMcpTunnelId.value).trim(),
+      runtimeApiKey: els.openAiMcpRuntimeApiKey.value,
+    });
+    openAiMcpTunnelIdDraft = null;
+    els.openAiMcpRuntimeApiKey.value = '';
+    applyState(state);
+    showToast(state.openAiMcp?.runtimeApiKeyPersistent
+      ? 'OpenAI tunnel ID and runtime key saved with this computer’s secure storage.'
+      : state.openAiMcp?.runtimeApiKeyConfigured
+        ? 'OpenAI settings saved. The runtime key is available for this app session only.'
+        : 'OpenAI tunnel ID saved. Add a runtime key before connecting.');
+  } catch (error) {
+    showToast(error.message || 'Could not save OpenAI Secure MCP Tunnel settings.', true);
+  } finally {
+    updateOpenAiMcpPanel();
+  }
+}
+
+async function forgetOpenAiRuntimeKey() {
+  if (!window.confirm('Forget the OpenAI runtime API key? An active OpenAI Secure MCP Tunnel will stop first.')) return;
+  try {
+    const result = await window.arenaLocal.forgetOpenAiRuntimeKey();
+    applyState(await window.arenaLocal.getState());
+    showToast(result.forgotten ? 'OpenAI runtime key removed from this device.' : 'Runtime key unchanged.');
+  } catch (error) {
+    showToast(error.message || 'Could not forget the OpenAI runtime key.', true);
+  }
+}
+
+async function startOpenAiMcpTunnel() {
+  els.startOpenAiMcpTunnelBtn.disabled = true;
+  try {
+    const state = await window.arenaLocal.startOpenAiMcpTunnel();
+    applyState(state);
+    showToast('OpenAI Secure MCP Tunnel is ready. Add its connector URL to ChatGPT.');
+  } catch (error) {
+    try { applyState(await window.arenaLocal.getState()); } catch { /* Keep the last desktop state. */ }
+    if (!/cancelled/i.test(error.message || '')) showToast(error.message || 'Could not start OpenAI Secure MCP Tunnel.', true);
+  } finally {
+    updateOpenAiMcpPanel();
+    updateConnectionPanel();
+  }
+}
+
+async function stopOpenAiMcpTunnel() {
+  const status = appState?.openAiMcp?.status;
+  const confirmation = status === 'error'
+    ? 'Clear the OpenAI tunnel-client runtime error status?'
+    : 'Stop OpenAI Secure MCP Tunnel? Pending actions awaiting local approval will be cancelled; actions already running may finish.';
+  if (status !== 'stopping' && !window.confirm(confirmation)) return;
+  try {
+    const state = await window.arenaLocal.stopOpenAiMcpTunnel();
+    applyState(state);
+    showToast(status === 'error' ? 'OpenAI runtime status cleared.' : 'OpenAI Secure MCP Tunnel stopped locally.');
+  } catch (error) {
+    showToast(error.message || 'Could not stop OpenAI Secure MCP Tunnel.', true);
+  }
+}
+
+async function copyOpenAiMcpConnectorUrl() {
+  try {
+    await window.arenaLocal.copyOpenAiMcpConnectorUrl();
+    showToast('ChatGPT MCP connector URL copied.');
+  } catch (error) {
+    showToast(error.message || 'Could not copy the MCP connector URL.', true);
   }
 }
 
@@ -2166,13 +2345,16 @@ async function startTunnel() {
 }
 
 async function cancelTunnelStart() {
-  if (!appState?.tunnelStarting) return;
+  const openAiStarting = appState?.openAiMcp?.starting === true || appState?.openAiMcp?.status === 'starting';
+  if (!appState?.tunnelStarting && !openAiStarting) return;
   for (const button of [els.cancelTunnelBtn, els.chatFocusCancelTunnelBtn]) {
     button.disabled = true;
     button.textContent = 'Cancelling…';
   }
   try {
-    const state = await window.arenaLocal.stopTunnel();
+    const state = openAiStarting
+      ? await window.arenaLocal.stopOpenAiMcpTunnel()
+      : await window.arenaLocal.stopTunnel();
     applyState(state);
     showToast('Connection attempt cancelled.');
   } catch (error) {
@@ -2186,7 +2368,8 @@ async function cancelTunnelStart() {
 }
 
 async function toggleControlPause() {
-  if (!appState?.tunnelActive || controlPauseBusy) return;
+  const openAiActive = appState?.openAiMcp?.active === true;
+  if (!(appState?.tunnelActive || openAiActive) || controlPauseBusy) return;
   const pause = !Boolean(appState.controlPaused);
   controlPauseBusy = true;
   updateConnectionPanel();
@@ -2195,8 +2378,8 @@ async function toggleControlPause() {
     applyState(state);
     if (state.controlPaused === pause) {
       showToast(pause
-        ? 'Remote control paused. The link and pairing key are unchanged; pending approvals were cancelled.'
-        : 'Remote control resumed with the same link and pairing key.');
+        ? 'Remote control paused. The same link and pairing key stay active; OpenAI tunnel credentials are unchanged; pending approvals were cancelled.'
+        : 'Remote control resumed with the same link and tunnel credentials.');
     } else if (!pause) {
       showToast('Remote control remains paused.');
     }
@@ -2209,6 +2392,11 @@ async function toggleControlPause() {
 }
 
 async function stopTunnel() {
+  const openAiRuntime = appState?.openAiMcp || {};
+  if (openAiRuntime.active || openAiRuntime.starting || openAiRuntime.stopping) {
+    await stopOpenAiMcpTunnel();
+    return;
+  }
   const confirmation = appState?.fullComputerAccess
     ? 'Stop the remote link? This disables EXTREMELY DANGEROUS full-computer access, rotates the pairing key, and denies pending approvals.'
     : 'Stop the remote link and revoke the current Arena connection?';
@@ -2481,6 +2669,17 @@ els.ngrokDomainInput.addEventListener('input', () => {
   updateConnectionPanel();
 });
 els.saveTunnelSettingsBtn.addEventListener('click', saveTunnelSettings);
+els.openAiMcpTunnelId.addEventListener('input', () => {
+  openAiMcpTunnelIdDraft = els.openAiMcpTunnelId.value;
+  updateOpenAiMcpPanel();
+});
+els.openAiMcpRuntimeApiKey.addEventListener('input', updateOpenAiMcpPanel);
+els.saveOpenAiMcpSettingsBtn.addEventListener('click', saveOpenAiMcpSettings);
+els.forgetOpenAiRuntimeKeyBtn.addEventListener('click', forgetOpenAiRuntimeKey);
+els.copyOpenAiMcpUrlBtn.addEventListener('click', copyOpenAiMcpConnectorUrl);
+els.startOpenAiMcpTunnelBtn.addEventListener('click', startOpenAiMcpTunnel);
+els.pauseOpenAiMcpControlBtn.addEventListener('click', toggleControlPause);
+els.stopOpenAiMcpTunnelBtn.addEventListener('click', stopOpenAiMcpTunnel);
 $('#startTunnelBtn').addEventListener('click', startTunnel);
 $('#cancelTunnelBtn').addEventListener('click', cancelTunnelStart);
 $('#pauseControlBtn').addEventListener('click', toggleControlPause);
