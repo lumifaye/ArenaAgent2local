@@ -91,13 +91,10 @@ jobs:
           $buildExitCode = $LASTEXITCODE
           $buildOutput = @(Get-Content -LiteralPath $buildLogPath)
           if ($buildExitCode -ne 0) {
-            foreach ($entry in @($buildOutput | Select-Object -Last 40)) {
-              $message = [string]$entry
-              if (-not [string]::IsNullOrWhiteSpace($message)) {
-                $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A').Replace(':', '%3A').Replace(',', '%2C')
-                Write-Output "::error title=Windows installer build diagnostic::$escaped"
-              }
-            }
+            $diagnosticLines = @($buildOutput | Select-Object -Last 80)
+            $diagnosticText = "Build exit code: $buildExitCode; log lines: $($buildOutput.Count).`n" + ($diagnosticLines -join "`n")
+            $escaped = $diagnosticText.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A').Replace(':', '%3A').Replace(',', '%2C')
+            Write-Output "::error title=Windows installer build diagnostics::$escaped"
           } else {
             $buildOutput | Select-Object -Last 20 | ForEach-Object { Write-Host $_ }
           }
