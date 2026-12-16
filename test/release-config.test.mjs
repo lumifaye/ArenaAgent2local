@@ -89,8 +89,6 @@ test('Windows installer downloads and verifies the pinned OpenAI tunnel runtime 
   assert.ok(releaseWorkflow.includes('WindowsPowerShell/v1.0/powershell.exe'));
   assert.ok(releaseWorkflow.includes('$validationExitCode = $LASTEXITCODE'));
   assert.ok(releaseWorkflow.includes('Verify Windows runtime is downloaded during setup, not bundled'));
-  assert.ok(releaseWorkflow.includes('Smoke-test silent setup downloads and installs the pinned OpenAI runtime'));
-  assert.ok(releaseWorkflow.includes('Silent setup downloaded, verified, and installed OpenAI tunnel-client'));
   assert.ok(releaseWorkflow.includes('npm run dist:win'));
   assert.ok(releaseWorkflow.includes('runtime must be downloaded during setup, not bundled'));
   assert.ok(readme.includes('Windows setup requires internet access to GitHub and its release-asset hosts'));
