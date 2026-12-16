@@ -125,6 +125,67 @@ jobs:
           }
           Write-Host 'The Windows application package omits the runtime; the NSIS installer downloads and verifies it before installing the app.'
 
+      - name: Smoke-test silent setup downloads and installs the pinned OpenAI runtime
+        shell: pwsh
+        run: |
+          $installer = Join-Path $PWD 'release/Arena-Local-Setup.exe'
+          $installDirectory = Join-Path $env:RUNNER_TEMP ("arena-local-openai-runtime-smoke-" + [Guid]::NewGuid().ToString('N'))
+          try {
+            $installProcess = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$installDirectory") -PassThru -Wait
+            if ($installProcess.ExitCode -ne 0) {
+              throw "Silent setup failed with exit code $($installProcess.ExitCode)."
+            }
+
+            $runtimeDirectory = Join-Path $installDirectory 'resources/openai-tunnel-runtime'
+            $runtimeExecutable = Join-Path $runtimeDirectory 'tunnel-client-runtime.exe'
+            $manifestPath = Join-Path $runtimeDirectory 'runtime-bundle.json'
+            if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf) -or -not (Test-Path -LiteralPath $runtimeExecutable -PathType Leaf)) {
+              throw "Silent setup did not install the pinned OpenAI runtime bundle at '$runtimeDirectory'."
+            }
+
+            $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+            if ($manifest.provider -ne 'openai' -or $manifest.repository -ne 'openai/tunnel-client' -or $manifest.version -ne 'v0.0.21' -or $manifest.flavor -ne 'runtime' -or $manifest.target -ne 'win32-x64' -or $manifest.sha256 -ne 'd991623bd171049e2100b402d72af7ebc8edf558051ae8fc924173373d1611a8') {
+              throw "Silent setup installed an unexpected OpenAI runtime manifest: $($manifest | ConvertTo-Json -Compress)"
+            }
+
+            $requiredFiles = @(
+              'tunnel-client-runtime.exe',
+              'LICENSE',
+              'NOTICE',
+              'tunnel-client-runtime-v0.0.21-windows-amd64-licenses.txt',
+              'tunnel-client-runtime-v0.0.21-windows-amd64.spdx.json',
+              'runtime-bundle.json'
+            ) | Sort-Object -CaseSensitive
+            $actualFiles = @(Get-ChildItem -LiteralPath $runtimeDirectory -Force | ForEach-Object { $_.Name } | Sort-Object -CaseSensitive)
+            if ($actualFiles.Count -ne $requiredFiles.Count -or ($actualFiles -join "`n") -cne ($requiredFiles -join "`n")) {
+              throw "Silent setup installed an incomplete or unexpected runtime file set: $($actualFiles -join ', ')"
+            }
+
+            $actualExecutableHash = (Get-FileHash -LiteralPath $runtimeExecutable -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualExecutableHash -ne $manifest.executableSha256) {
+              throw 'The installed OpenAI tunnel-client executable does not match its verified manifest hash.'
+            }
+            $versionOutput = [string](& $runtimeExecutable --version 2>&1)
+            $versionExitCode = $LASTEXITCODE
+            if ($versionExitCode -ne 0 -or $versionOutput -notmatch 'flavor=runtime') {
+              throw "The installed OpenAI runtime version smoke test failed: $versionOutput"
+            }
+            Write-Host "Silent setup downloaded, verified, and installed OpenAI tunnel-client $($manifest.version) for $($manifest.target)."
+          } finally {
+            $uninstaller = Get-ChildItem -LiteralPath $installDirectory -Filter 'Uninstall*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($uninstaller) {
+              try {
+                $uninstallProcess = Start-Process -FilePath $uninstaller.FullName -ArgumentList @('/S') -PassThru -Wait
+                if ($uninstallProcess.ExitCode -ne 0) {
+                  Write-Warning "The installer smoke-test uninstaller exited with code $($uninstallProcess.ExitCode)."
+                }
+              } catch {
+                Write-Warning "Could not run the installer smoke-test uninstaller: $($_.Exception.Message)"
+              }
+            }
+            Remove-Item -LiteralPath $installDirectory -Recurse -Force -ErrorAction SilentlyContinue
+          }
+
       - name: Verify packaged C++ beta is beside Arena Local and can launch
         shell: pwsh
         run: |
